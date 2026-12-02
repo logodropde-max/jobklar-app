@@ -1,103 +1,124 @@
-import Image from "next/image";
+import Link from "next/link";
+import { PRODUKT } from "@/config/produkt";
+import { texte, t } from "@/i18n";
+import { KnopfLink } from "@/components/ui/Knopf";
+import { BeispielVorschau } from "@/components/editor/BeispielVorschau";
 
-export default function Home() {
+export default function Startseite() {
+  const tx = texte().startseite;
+
   return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
-
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+    <>
+      {/* Hero */}
+      <section className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] items-center gap-10 px-4 pb-16 pt-12 sm:pt-20 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-16">
+        <div>
+          <p className="mb-4 text-sm font-bold uppercase tracking-[0.12em] text-haupt">{tx.hero.kicker}</p>
+          <h1 className="text-4xl font-bold leading-[1.1] sm:text-5xl lg:text-6xl">{PRODUKT.slogan}</h1>
+          <p className="mt-5 max-w-xl text-lg text-leise sm:text-xl">{tx.hero.unterzeile}</p>
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
+            <KnopfLink href="/start" gross>
+              {tx.hero.knopf}
+            </KnopfLink>
+            <a href="#beispiel" className="inline-flex min-h-14 items-center justify-center rounded-xl px-5 font-semibold text-haupt hover:bg-haupt-hell">
+              {tx.hero.beispielZeigen}
+            </a>
+          </div>
+          <p className="mt-3 text-[15px] text-leise">{tx.hero.klein}</p>
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
-    </div>
+        <div id="beispiel" className="scroll-mt-24">
+          <div className="mx-auto max-w-md rotate-[0.6deg] lg:max-w-none">
+            <BeispielVorschau />
+          </div>
+        </div>
+      </section>
+
+      {/* Schritte */}
+      <section className="border-y border-linie bg-flaeche">
+        <div className="mx-auto max-w-6xl px-4 py-16 sm:py-20">
+          <h2 className="text-3xl font-bold sm:text-4xl">{tx.schritte.titel}</h2>
+          <ol className="mt-10 grid gap-8 sm:grid-cols-3">
+            {tx.schritte.liste.map((s, i) => (
+              <li key={s.titel}>
+                <span className="grid h-10 w-10 place-items-center rounded-full bg-haupt-hell text-lg font-bold text-haupt">{i + 1}</span>
+                <h3 className="mt-4 text-xl font-bold">{s.titel}</h3>
+                <p className="mt-2 text-leise">{s.text}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      {/* Vorteile */}
+      <section className="mx-auto max-w-6xl px-4 py-16 sm:py-20">
+        <h2 className="text-3xl font-bold sm:text-4xl">{tx.vorteile.titel}</h2>
+        <div className="mt-10 grid gap-x-10 gap-y-8 sm:grid-cols-2">
+          {tx.vorteile.liste.map((v) => (
+            <div key={v.titel} className="border-l-2 border-haupt pl-5">
+              <h3 className="text-xl font-bold">{v.titel}</h3>
+              <p className="mt-1 text-leise">{v.text}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Preise */}
+      <section className="border-y border-linie bg-flaeche">
+        <div className="mx-auto max-w-6xl px-4 py-16 sm:py-20">
+          <h2 className="text-3xl font-bold sm:text-4xl">{tx.preise.titel}</h2>
+          <p className="mt-3 max-w-2xl text-lg text-leise">{tx.preise.text}</p>
+          <div className="mt-10 grid gap-5 md:grid-cols-2">
+            {[tx.preise.monat, tx.preise.drei].map((plan) => (
+              <div key={plan.name} className="rounded-2xl border border-linie bg-grund p-6 sm:p-8">
+                <p className="text-lg font-bold">{plan.name}</p>
+                <p className="mt-3 text-4xl font-bold tracking-tight">{t(plan.preis)}</p>
+                <p className="text-leise">{plan.einheit}</p>
+                <ul className="mt-6 space-y-2">
+                  {plan.punkte.map((p) => (
+                    <li key={p} className="flex gap-2">
+                      <span aria-hidden className="font-bold text-haupt">✓</span>
+                      {p}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+          <p className="mt-6 text-[15px] text-leise">{tx.preise.hinweis}</p>
+          <Link href="/preise" className="mt-4 inline-block font-semibold text-haupt underline underline-offset-4">
+            {tx.preise.knopf}
+          </Link>
+        </div>
+      </section>
+
+      {/* FAQ */}
+      <section className="mx-auto max-w-3xl px-4 py-16 sm:py-20">
+        <h2 className="text-3xl font-bold sm:text-4xl">{tx.faq.titel}</h2>
+        <div className="mt-8 divide-y divide-linie border-y border-linie">
+          {tx.faq.liste.map((f) => (
+            <details key={f.frage} className="group py-1">
+              <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 text-lg font-semibold">
+                {f.frage}
+                <span aria-hidden className="text-2xl text-haupt transition-transform group-open:rotate-45">+</span>
+              </summary>
+              <p className="pb-5 text-leise">{t(f.antwort)}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      {/* Schluss */}
+      <section className="mx-auto max-w-6xl px-4">
+        <div className="rounded-3xl bg-haupt px-6 py-12 text-center text-white sm:px-12 sm:py-16">
+          <h2 className="text-3xl font-bold sm:text-4xl">{tx.schluss.titel}</h2>
+          <p className="mt-3 text-lg text-white/85">{tx.schluss.text}</p>
+          <Link
+            href="/start"
+            className="mt-8 inline-flex min-h-14 items-center justify-center rounded-xl bg-white px-8 text-lg font-semibold text-haupt-dunkel hover:bg-white/90"
+          >
+            {tx.hero.knopf}
+          </Link>
+        </div>
+      </section>
+    </>
   );
 }
