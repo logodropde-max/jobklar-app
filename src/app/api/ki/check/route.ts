@@ -5,6 +5,9 @@ import { checkAufgabe } from "@/ki/aufgaben";
 import { checkAntwortSchema } from "@/ki/schemas";
 import type { KiCheckAntwort } from "@/lib/types";
 
+import { istTestmodus } from "@/lib/testmodus";
+import { testCheck } from "@/lib/testmodus/ki";
+
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
@@ -15,6 +18,7 @@ const eingabe = z.object({
 
 /** Abschluss-Check vor dem Download. Eingabe: { lebenslauf, anschreiben? }. */
 export async function POST(req: Request) {
+  if (istTestmodus()) return testCheck(req);
   return kiJsonRoute(req, eingabe, async (e) => {
     const { daten, eingabeTokens, ausgabeTokens } = await kiJson({
       system: checkAufgabe(),

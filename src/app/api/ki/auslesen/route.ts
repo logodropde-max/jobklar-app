@@ -7,11 +7,15 @@ import { auslesenAntwortSchema } from "@/ki/schemas";
 import { de } from "@/i18n/de";
 import type { KiAuslesenAntwort } from "@/lib/types";
 
+import { istTestmodus } from "@/lib/testmodus";
+import { testAuslesen } from "@/lib/testmodus/ki";
+
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
 /** Alten Lebenslauf (PDF oder Foto) auslesen und Felder vorausfüllen. Formularfeld: "datei". */
 export async function POST(req: Request) {
+  if (istTestmodus()) return testAuslesen();
   const datei = await dateiLesen(req, ["pdf", "bild"]);
   if (!datei.ok) return fehlerAntwort("ungueltig", datei.fehler);
 

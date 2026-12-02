@@ -1,14 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Cropper, { type Area } from "react-easy-crop";
-import type { Design, SchriftId } from "@/lib/types";
+import type { Design, SchriftId, VorlageId } from "@/lib/types";
 import { GRENZEN } from "@/config/produkt";
 import { texte, t } from "@/i18n";
+import { cn } from "@/lib/utils";
 import { Knopf } from "@/components/ui/Knopf";
 import { Karte, Hinweis } from "@/components/ui/Karte";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Field, FieldDescription, FieldLabel, FieldTitle } from "@/components/ui/field";
 import { FARBEN, SCHRIFTEN, VORLAGEN, sichereFarbe } from "@/vorlagen/vorlagen";
+import { LebenslaufVorschau } from "@/vorlagen/html/LebenslaufVorschau";
+import { BEISPIEL_LEBENSLAUF } from "@/vorlagen/beispiel";
 import { anfrage, postDatei } from "./api";
 import type { EditorKontext } from "./kontext";
 
@@ -24,26 +29,43 @@ export function DesignBereich({ ctx }: { ctx: EditorKontext }) {
   const d = projekt.lebenslauf.design;
   const v = VORLAGEN.find((x) => x.id === d.vorlage);
   const setD = (n: Partial<Design>) => aendern((p) => ({ ...p, lebenslauf: { ...p.lebenslauf, design: { ...p.lebenslauf.design, ...n } } }));
+  // Die sechs kleinen Vorschauen folgen der Farbe leicht verzögert, damit der Farbwähler flüssig bleibt
+  const vorschauFarbe = useDeferredValue(sichereFarbe(d.farbe));
   const setFoto = (url: string | undefined) => aendern((p) => ({ ...p, lebenslauf: { ...p.lebenslauf, persoenlich: { ...p.lebenslauf.persoenlich, fotoUrl: url } } }));
 
   return (
     <div className="space-y-6">
       <Karte>
-        <h3 className="mb-4 text-lg font-bold">{tx.vorlage}</h3>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <h3 id="design-vorlage" className="text-lg font-bold">
+          {tx.vorlage}
+        </h3>
+        <p className="mb-4 mt-1 text-[15px] text-leise">{tx.vorlageHinweis}</p>
+        <RadioGroup
+          value={d.vorlage}
+          onValueChange={(id) => {
+            const x = VORLAGEN.find((v) => v.id === id);
+            if (x) setD({ vorlage: x.id, schrift: x.schrift });
+          }}
+          aria-labelledby="design-vorlage"
+          className="grid grid-cols-2 gap-3 sm:grid-cols-3"
+        >
           {VORLAGEN.map((x) => (
-            <button
-              key={x.id}
-              onClick={() => setD({ vorlage: x.id, schrift: x.schrift })}
-              aria-pressed={d.vorlage === x.id}
-              className={`rounded-xl border p-3 text-left transition-colors ${d.vorlage === x.id ? "border-haupt bg-haupt-hell" : "border-linie hover:border-haupt"}`}
-            >
-              <VorlageSkizze aufbau={x.aufbau} foto={x.foto} farbe={sichereFarbe(d.farbe)} />
-              <p className="mt-2 font-semibold">{x.name}</p>
-              <p className="text-sm leading-snug text-leise">{x.beschreibung}</p>
-            </button>
+            <FieldLabel key={x.id} htmlFor={`vorlage-${x.id}`}>
+              <Field className="gap-3 p-2.5 sm:p-3">
+                <div className="relative">
+                  <VorlageMini vorlage={x.id} schrift={x.schrift} farbe={vorschauFarbe} />
+                  <span className="absolute right-1.5 top-1.5 grid place-items-center rounded-full bg-card p-0.5 shadow-leise">
+                    <RadioGroupItem value={x.id} id={`vorlage-${x.id}`} style={{ outline: "none" }} />
+                  </span>
+                </div>
+                <div className="flex flex-col gap-0.5 px-1 pb-1">
+                  <FieldTitle>{x.name}</FieldTitle>
+                  <FieldDescription className="text-sm">{x.beschreibung}</FieldDescription>
+                </div>
+              </Field>
+            </FieldLabel>
           ))}
-        </div>
+        </RadioGroup>
       </Karte>
 
       <Karte>
@@ -55,11 +77,15 @@ export function DesignBereich({ ctx }: { ctx: EditorKontext }) {
               onClick={() => setD({ farbe: f })}
               aria-label={f}
               aria-pressed={d.farbe.toLowerCase() === f.toLowerCase()}
-              className={`h-11 w-11 rounded-full border-2 ${d.farbe.toLowerCase() === f.toLowerCase() ? "border-text" : "border-white shadow"}`}
+              type="button"
+              className={cn(
+                "size-11 rounded-full border-2 transition-transform hover:scale-105",
+                d.farbe.toLowerCase() === f.toLowerCase() ? "border-text ring-2 ring-flaeche ring-inset" : "border-flaeche shadow-leise",
+              )}
               style={{ background: f }}
             />
           ))}
-          <label className="flex min-h-11 items-center gap-2 rounded-full border border-linie px-3 text-sm font-semibold">
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-linie bg-flaeche px-3 text-[15px] font-semibold transition-colors hover:border-haupt">
             <input type="color" value={sichereFarbe(d.farbe)} onChange={(e) => setD({ farbe: e.target.value })} className="h-7 w-7 cursor-pointer rounded-full border-0 bg-transparent" />
             {tx.eigeneFarbe}
           </label>
@@ -71,7 +97,11 @@ export function DesignBereich({ ctx }: { ctx: EditorKontext }) {
               key={s.id}
               onClick={() => setD({ schrift: s.id as SchriftId })}
               aria-pressed={d.schrift === s.id}
-              className={`min-h-11 rounded-xl border px-4 ${d.schrift === s.id ? "border-haupt bg-haupt-hell" : "border-linie hover:border-haupt"}`}
+              type="button"
+              className={cn(
+                "min-h-11 rounded-full border px-5 transition-colors",
+                d.schrift === s.id ? "border-haupt bg-haupt-hell text-haupt-dunkel" : "border-linie bg-flaeche hover:border-haupt",
+              )}
               style={{ fontFamily: s.css }}
             >
               {s.name}
@@ -90,41 +120,19 @@ export function DesignBereich({ ctx }: { ctx: EditorKontext }) {
   );
 }
 
-function VorlageSkizze({ aufbau, foto, farbe }: { aufbau: "einspaltig" | "seitenleiste" | "kopfband"; foto: boolean; farbe: string }) {
-  const linie = (b: string) => <div className="h-1.5 rounded bg-neutral-200" style={{ width: b }} />;
+/**
+ * Kleine echte Vorschau einer Vorlage mit den Beispieldaten. Rein zur Ansicht:
+ * für Screenreader ausgeblendet, nicht anklickbar. Memoisiert, damit die sechs Vorschauen
+ * nur neu zeichnen, wenn sich Vorlage oder Farbe ändern.
+ */
+const VorlageMini = memo(function VorlageMini({ vorlage, schrift, farbe }: { vorlage: VorlageId; schrift: SchriftId; farbe: string }) {
+  const lebenslauf = useMemo(() => ({ ...BEISPIEL_LEBENSLAUF, design: { vorlage, schrift, farbe } }), [vorlage, schrift, farbe]);
   return (
-    <div aria-hidden className="flex aspect-[210/297] w-full overflow-hidden rounded-md border border-linie bg-white">
-      {aufbau === "seitenleiste" && (
-        <div className="flex w-[32%] flex-col items-center gap-1.5 p-2" style={{ background: `${farbe}1a` }}>
-          {foto && <div className="h-6 w-6 rounded-full bg-neutral-300" />}
-          {linie("80%")}
-          {linie("60%")}
-          {linie("70%")}
-        </div>
-      )}
-      <div className="flex flex-1 flex-col gap-1.5">
-        {aufbau === "kopfband" ? (
-          <div className="flex items-center gap-1.5 p-2" style={{ background: farbe }}>
-            {foto && <div className="h-5 w-5 rounded-full bg-white/60" />}
-            <div className="h-2 w-1/2 rounded bg-white/80" />
-          </div>
-        ) : (
-          <div className="flex items-start justify-between p-2 pb-0">
-            <div className="h-2 w-1/2 rounded" style={{ background: farbe }} />
-            {foto && aufbau === "einspaltig" && <div className="h-7 w-5 rounded-sm bg-neutral-300" />}
-          </div>
-        )}
-        <div className="flex flex-col gap-1.5 px-2">
-          {linie("90%")}
-          {linie("75%")}
-          {linie("85%")}
-          {linie("60%")}
-          {linie("80%")}
-        </div>
-      </div>
+    <div aria-hidden className="pointer-events-none aspect-[210/297] w-full select-none overflow-hidden rounded-md border border-linie bg-white">
+      <LebenslaufVorschau lebenslauf={lebenslauf} />
     </div>
   );
-}
+});
 
 /** Bild aus Ausschnitt erzeugen: 600 × 800 JPEG als Data-URL (klein genug für lokalen Speicher und PDF). */
 async function zuschneiden(bild: string, flaeche: Area): Promise<string> {
@@ -190,7 +198,7 @@ function FotoHochladen({ fotoUrl, setFoto }: { fotoUrl?: string; setFoto: (u: st
       {roh ? (
         <div>
           <p className="mb-2 font-semibold">{tx.fotoZuschneiden}</p>
-          <div className="relative h-80 w-full overflow-hidden rounded-xl bg-neutral-900">
+          <div className="relative h-80 w-full overflow-hidden rounded-lg bg-neutral-900">
             <Cropper image={roh} crop={crop} zoom={zoom} aspect={3 / 4} onCropChange={setCrop} onZoomChange={setZoom} onCropComplete={fertig} />
           </div>
           <label className="mt-3 flex items-center gap-3 text-sm font-semibold text-leise">
@@ -267,7 +275,7 @@ function FertigeFotos({ setFoto }: { setFoto: (u: string) => void }) {
       {fotos && fotos.length > 0 ? (
         <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
           {fotos.map((f) => (
-            <button key={f.id} onClick={() => void nehmen(f.hochUrl)} className="group overflow-hidden rounded-lg border border-linie hover:border-haupt" aria-label={tx.fotoWaehlen}>
+            <button key={f.id} type="button" onClick={() => void nehmen(f.hochUrl)} className="group overflow-hidden rounded-lg border border-linie transition-colors hover:border-haupt" aria-label={tx.fotoWaehlen}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={f.hochUrl} alt="" className="aspect-[3/4] w-full object-cover" />
             </button>

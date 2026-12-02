@@ -1,35 +1,31 @@
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
+import { cn } from "@/lib/utils";
+import { Button, buttonVariants } from "./button";
 
 type Art = "haupt" | "zweit" | "leise" | "gefahr";
 
-const KLASSEN: Record<Art, string> = {
-  haupt: "bg-haupt text-white hover:bg-haupt-dunkel shadow-sm",
-  zweit: "bg-flaeche text-text border border-linie hover:border-haupt",
-  leise: "text-haupt hover:bg-haupt-hell",
-  gefahr: "bg-flaeche text-fehler border border-fehler/40 hover:bg-fehler/5",
-};
+/** Bestehende Arten zeigen intern auf die Varianten des neuen Grundbausteins `button`. */
+const VARIANTE = { haupt: "default", zweit: "outline", leise: "ghost", gefahr: "destructive" } as const;
 
 export function knopfKlassen(art: Art = "haupt", gross = false) {
-  return `inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-colors disabled:opacity-50 disabled:pointer-events-none ${
-    gross ? "min-h-14 px-7 text-lg" : "min-h-12 px-5 text-base"
-  } ${KLASSEN[art]}`;
+  return buttonVariants({ variant: VARIANTE[art], size: gross ? "lg" : "default" });
 }
 
 export function Knopf({
   art = "haupt",
   gross,
-  className = "",
+  className,
   ...rest
 }: ComponentProps<"button"> & { art?: Art; gross?: boolean }) {
-  return <button className={`${knopfKlassen(art, gross)} ${className}`} {...rest} />;
+  return <Button variant={VARIANTE[art]} size={gross ? "lg" : "default"} className={className} {...rest} />;
 }
 
 export function KnopfLink({
   href,
   art = "haupt",
   gross,
-  className = "",
+  className,
   children,
 }: {
   href: string;
@@ -39,7 +35,7 @@ export function KnopfLink({
   children: ReactNode;
 }) {
   return (
-    <Link href={href} className={`${knopfKlassen(art, gross)} ${className}`}>
+    <Link href={href} className={cn(knopfKlassen(art, gross), className)}>
       {children}
     </Link>
   );

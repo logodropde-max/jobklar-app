@@ -1,18 +1,22 @@
 "use client";
-import { supabaseBrowser } from "@/lib/supabase/client";
-import { Knopf } from "@/components/ui/Knopf";
+import { LogOut } from "lucide-react";
+import { abmelden } from "@/lib/konto-speicher";
+import { Button } from "@/components/ui/button";
 import { texte } from "@/i18n";
 
 export function AbmeldenKnopf() {
   return (
-    <Knopf
-      art="leise"
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
       onClick={async () => {
-        await supabaseBrowser().auth.signOut();
+        await abmelden();
         window.location.href = "/";
       }}
     >
+      <LogOut aria-hidden />
       {texte().konto.abmelden}
-    </Knopf>
+    </Button>
   );
 }

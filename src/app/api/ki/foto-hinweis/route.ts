@@ -5,11 +5,15 @@ import { dateiLesen, inhaltsBlock } from "@/lib/ki/datei";
 import { fotoHinweisAufgabe } from "@/ki/aufgaben";
 import { fotoHinweisSchema } from "@/ki/schemas";
 
+import { istTestmodus } from "@/lib/testmodus";
+import { testFotoHinweis } from "@/lib/testmodus/ki";
+
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
 /** Kurzer KI-Hinweis zu Licht, Hintergrund und Ausschnitt des Lebenslauf-Fotos. Formularfeld: "datei". */
 export async function POST(req: Request) {
+  if (istTestmodus()) return testFotoHinweis();
   const datei = await dateiLesen(req, ["bild"]);
   if (!datei.ok) return fehlerAntwort("ungueltig", datei.fehler);
 

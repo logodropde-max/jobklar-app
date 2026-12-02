@@ -1,51 +1,64 @@
 "use client";
 import { useState } from "react";
-import { PRODUKT } from "@/config/produkt";
-import { texte, t } from "@/i18n";
-import { Hinweis, Karte } from "@/components/ui/Karte";
-import { Knopf, knopfKlassen } from "@/components/ui/Knopf";
-import { supabaseBrowser } from "@/lib/supabase/client";
+import { Download } from "lucide-react";
+import { texte } from "@/i18n";
+import { istTestKontoBrowser, testBewerbungen } from "@/lib/konto-speicher";
+import { Karte } from "@/components/ui/Karte";
+import { Button } from "@/components/ui/button";
+import { melde } from "@/components/ui/toaster";
 
-/** Daten-Export und „Alle meine Daten löschen“. */
+/** „Meine Daten“: Export aller Daten als Datei. Das Löschen liegt in der Gefahrenzone. */
 export function DatenKarte() {
   const tx = texte().konto.daten;
-  const [frage, setFrage] = useState(false);
   const [laedt, setLaedt] = useState(false);
-  const [meldung, setMeldung] = useState<{ art: "info" | "fehler"; text: string } | null>(null);
+  const testKonto = istTestKontoBrowser();
 
-  async function allesLoeschen() {
+  /** Testmodus ohne Supabase: Die Bewerbungen liegen nur im Browser und werden dem Export hier beigelegt. */
+  async function testExport() {
     setLaedt(true);
-    const r = await fetch("/api/konto/loeschen", { method: "POST" }).catch(() => null);
-    setLaedt(false);
-    setFrage(false);
-    if (r?.ok) {
-      try {
-        localStorage.clear();
-      } catch {}
-      await supabaseBrowser().auth.signOut().catch(() => {});
-      setMeldung({ art: "info", text: tx.geloescht });
-      setTimeout(() => (window.location.href = "/"), 2500);
-    } else setMeldung({ art: "fehler", text: t(tx.loeschenFehler, { mail: PRODUKT.supportEmail }) });
+    const id = melde.laden(tx.exportLaeuft);
+    try {
+      const r = await fetch("/api/konto/export");
+      if (!r.ok) throw new Error("export");
+      const daten = (await r.json()) as Record<string, unknown>;
+      const inhalt = JSON.stringify({ ...daten, bewerbungen: testBewerbungen() }, null, 2);
+      const url = URL.createObjectURL(new Blob([inhalt], { type: "application/json;charset=utf-8" }));
+      const heute = new Date();
+      const tag = `${heute.getFullYear()}-${String(heute.getMonth() + 1).padStart(2, "0")}-${String(heute.getDate()).padStart(2, "0")}`;
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `meine-daten-${tag}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+      melde.fertig(id, tx.exportFertig, tx.exportFertigText);
+    } catch {
+      melde.fehlgeschlagen(id, tx.exportFehler, texte().konto.dokumente.nochmal);
+    } finally {
+      setLaedt(false);
+    }
   }
 
   return (
     <Karte>
-      <h2 className="text-xl font-bold">{tx.titel}</h2>
-      <p className="mt-2 text-leise">{tx.text}</p>
-      <div className="mt-4 flex flex-wrap gap-3">
-        <a href="/api/konto/export" download className={knopfKlassen("zweit")}>{tx.export}</a>
-        {!frage && <Knopf art="gefahr" onClick={() => setFrage(true)}>{tx.loeschen}</Knopf>}
+      <h2 className="text-xl font-bold tracking-tight">{tx.titel}</h2>
+      <p className="mt-2 text-leise">{tx.exportText}</p>
+      <div className="mt-4">
+        {testKonto ? (
+          <Button type="button" variant="outline" onClick={testExport} disabled={laedt}>
+            <Download aria-hidden />
+            {tx.export}
+          </Button>
+        ) : (
+          <Button asChild variant="outline">
+            <a href="/api/konto/export" download>
+              <Download aria-hidden />
+              {tx.export}
+            </a>
+          </Button>
+        )}
       </div>
-      {frage && (
-        <div className="mt-4 rounded-xl border border-fehler/30 bg-fehler/5 p-4">
-          <p className="font-semibold">{tx.loeschenFrage}</p>
-          <div className="mt-3 flex flex-wrap gap-3">
-            <Knopf art="gefahr" onClick={allesLoeschen} disabled={laedt}>{tx.loeschenJa}</Knopf>
-            <Knopf art="zweit" onClick={() => setFrage(false)}>{tx.loeschenNein}</Knopf>
-          </div>
-        </div>
-      )}
-      {meldung && <div className="mt-4"><Hinweis art={meldung.art}>{meldung.text}</Hinweis></div>}
     </Karte>
   );
 }

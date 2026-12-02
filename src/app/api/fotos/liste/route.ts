@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
 import { aktuellerNutzer } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { istTestmodus } from "@/lib/testmodus";
 
 /** Fertige Bewerbungsfotos des Nutzers (für die Fotoauswahl im Editor). */
 export async function GET() {
   const nutzer = await aktuellerNutzer();
   if (!nutzer) return NextResponse.json({ fehler: "Bitte melde dich kurz an.", code: "nicht_angemeldet" }, { status: 401 });
+  if (istTestmodus()) return NextResponse.json({ fotos: (await import("@/lib/testmodus/server")).testFotos.liste(nutzer.id) });
   const sb = supabaseAdmin();
   const { data } = await sb
     .from("foto_ergebnisse")

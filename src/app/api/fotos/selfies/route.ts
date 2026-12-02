@@ -7,11 +7,12 @@ import { einwilligungErteilt } from "@/lib/fotos/kontingent";
 import { selfieNormalisieren } from "@/lib/fotos/bild";
 import { selfiePruefen } from "@/lib/fotos/selfie-pruefung";
 import { fotoAnbieter } from "@/lib/fotos";
+import { istTestmodus } from "@/lib/testmodus";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-const ERLAUBT = ["image/jpeg", "image/png", "image/webp"];
+const ERLAUBT = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"];
 const MAX_PRUEFUNGEN_PRO_TAG = 40;
 
 /** Nimmt 5 bis 10 Selfies an, prüft jedes und speichert die brauchbaren privat. Einwilligung ist Pflicht. */
@@ -27,6 +28,14 @@ export async function POST(req: Request) {
 
   const besitzer = await besitzerHolen(true);
   if (!besitzer) return NextResponse.json({ fehler: "Sitzung fehlt. Lade die Seite bitte neu.", code: "intern" }, { status: 400 });
+  if (istTestmodus()) {
+    // Testmodus: nichts wird gespeichert, KI-Prüfung und Gesichtsvergleich entfallen.
+    const { testFotos } = await import("@/lib/testmodus/server");
+    const { testWarten } = await import("@/lib/testmodus");
+    await testWarten();
+    const r = testFotos.selfies(besitzer.nutzerId ?? besitzer.anonSchluessel ?? "", auftragIdAlt, dateien);
+    return "fehler" in r ? NextResponse.json({ fehler: r.fehler, code: "ungueltig" }, { status: 400 }) : NextResponse.json(r);
+  }
   const sb = supabaseAdmin();
 
   // Bestehenden Auftrag ergänzen oder neuen anlegen

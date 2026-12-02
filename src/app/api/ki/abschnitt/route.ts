@@ -7,11 +7,15 @@ import { abschnittAnfrageSchema, abschnittAntwortSchema } from "@/ki/schemas";
 import { GRENZEN } from "@/config/produkt";
 import type { KiAbschnittAntwort } from "@/lib/types";
 
+import { istTestmodus } from "@/lib/testmodus";
+import { testAbschnitt } from "@/lib/testmodus/ki";
+
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
 /** Chat pro Abschnitt: liefert eine Rückfrage oder 2 bis 3 Varianten. */
 export async function POST(req: Request) {
+  if (istTestmodus()) return testAbschnitt(req);
   return kiJsonRoute(req, abschnittAnfrageSchema, async (e) => {
     // Verlauf als Nachrichten, abwechselnd Nutzer und KI; muss mit dem Nutzer enden.
     const nachrichten: Anthropic.MessageParam[] = [];

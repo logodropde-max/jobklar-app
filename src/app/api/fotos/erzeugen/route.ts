@@ -8,6 +8,7 @@ import { abrechnungBestimmen, monatsbeginn } from "@/lib/fotos/kontingent";
 import { HINTERGRUENDE, KLEIDUNG, STILE } from "@/lib/fotos/prompts";
 import { jobsStarten, type AuftragZeile } from "@/lib/fotos/verarbeitung";
 import { texte } from "@/i18n";
+import { istTestmodus } from "@/lib/testmodus";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -26,6 +27,19 @@ export async function POST(req: Request) {
   if (!parsed.success) return NextResponse.json({ fehler: tx.fehlerAuswahl, code: "ungueltig" }, { status: 400 });
   const besitzer = await besitzerHolen(false);
   if (!besitzer) return NextResponse.json({ fehler: tx.fehlerSitzung, code: "nicht_angemeldet" }, { status: 401 });
+
+  if (istTestmodus()) {
+    // Testmodus: Beispielbilder statt GPU-Dienst. Mit Test-Abo ein ganzes Set, sonst ein Probebild.
+    const { testFotos } = await import("@/lib/testmodus/server");
+    const abo = besitzer.nutzerId ? hatZugang(await aboInfo(besitzer.nutzerId)) : false;
+    const r = testFotos.erzeugen(besitzer.nutzerId ?? besitzer.anonSchluessel ?? "", parsed.data.auftragId, parsed.data.stil, abo);
+    if ("fehler" in r) {
+      if (r.fehler === "laeuft") return NextResponse.json({ fehler: tx.fehlerLaeuftSchon, code: "ungueltig" }, { status: 409 });
+      if (r.fehler === "zuwenig") return NextResponse.json({ fehler: tx.fehlerZuWenig, code: "ungueltig" }, { status: 400 });
+      return NextResponse.json({ fehler: tx.fehlerSitzung, code: "ungueltig" }, { status: 404 });
+    }
+    return NextResponse.json(r);
+  }
 
   const sb = supabaseAdmin();
   const { data: auftrag } = await sb.from("foto_auftraege").select("*").eq("id", parsed.data.auftragId).maybeSingle();

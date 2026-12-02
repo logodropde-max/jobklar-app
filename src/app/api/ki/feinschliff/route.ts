@@ -4,11 +4,15 @@ import { feinschliffAufgabe } from "@/ki/aufgaben";
 import { feinschliffAnfrageSchema, feinschliffAntwortSchema } from "@/ki/schemas";
 import type { Variante } from "@/lib/types";
 
+import { istTestmodus } from "@/lib/testmodus";
+import { testFeinschliff } from "@/lib/testmodus/ki";
+
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
 /** Buttons „Kürzer“, „Professioneller“, „Passender zur Stellenanzeige“. */
 export async function POST(req: Request) {
+  if (istTestmodus()) return testFeinschliff(req);
   return kiJsonRoute(req, feinschliffAnfrageSchema, async (e) => {
     const { daten, eingabeTokens, ausgabeTokens } = await kiJson({
       system: feinschliffAufgabe({ aktion: e.aktion, abschnitt: e.daten.abschnitt, stellenanzeige: e.stellenanzeige }),

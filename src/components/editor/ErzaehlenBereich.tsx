@@ -1,10 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Check } from "lucide-react";
 import { ABSCHNITTE, type AbschnittId, type ChatNachricht, type KiAbschnittAnfrage, type KiAbschnittAntwort, type KiFehler, type Variante } from "@/lib/types";
-import { GRENZEN } from "@/config/produkt";
+import { GRENZEN, produktnameAnzeige } from "@/config/produkt";
 import { texte, t } from "@/i18n";
-import { Knopf } from "@/components/ui/Knopf";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Bubble, BubbleContent, BubbleGroup } from "@/components/ui/bubble";
+import { ChatEingabe } from "@/components/ui/chat-eingabe";
+import { DenktNach } from "@/components/ui/denkt-nach";
+import { melde } from "@/components/ui/toaster";
 import { Hinweis } from "@/components/ui/Karte";
 import { useSpracheingabe } from "@/lib/spracheingabe";
 import { postJson } from "./api";
@@ -29,6 +36,14 @@ export function ErzaehlenBereich({ ctx, onBearbeiten }: { ctx: EditorKontext; on
   useEffect(() => {
     ende.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [verlauf.length, laeuft]);
+
+  // Mikrofon nicht freigegeben: Meldung über den Toaster. Andere Fehler stehen als Hinweis unter der Eingabe.
+  const mikroGesperrt = sprache.fehler === "not-allowed" || sprache.fehler === "service-not-allowed";
+  useEffect(() => {
+    if (!mikroGesperrt) return;
+    const c = texte().editor.chat;
+    melde.fehler(c.mikroGesperrtTitel, c.mikroGesperrtText);
+  }, [mikroGesperrt]);
 
   const naechster = ABSCHNITTE[ABSCHNITTE.indexOf(abschnitt) + 1];
 
@@ -61,6 +76,7 @@ export function ErzaehlenBereich({ ctx, onBearbeiten }: { ctx: EditorKontext; on
     setLaeuft(false);
     if (!r.ok) {
       setFehler(r.fehler);
+      melde.fehler(tx.meldungen.kiFehler, r.fehler.fehler);
       return;
     }
     const d = r.daten;
@@ -93,53 +109,59 @@ export function ErzaehlenBereich({ ctx, onBearbeiten }: { ctx: EditorKontext; on
   return (
     <div>
       {/* Abschnitte */}
-      <div className="-mx-4 mb-5 overflow-x-auto px-4">
-        <div className="flex w-max gap-2">
+      <nav aria-label={tx.fortschritt.abschnitteLabel} className="-mx-4 mb-6 overflow-x-auto px-4">
+        <div className="flex w-max gap-1.5 py-1">
           {ABSCHNITTE.map((a) => {
             const fertig = abschnittAusgefuellt(l, a);
             return (
               <button
                 key={a}
+                type="button"
                 onClick={() => {
                   setAbschnitt(a);
                   setFehler(null);
                 }}
-                aria-current={a === abschnitt ? "step" : undefined}
-                className={`min-h-10 rounded-lg px-3 text-sm font-semibold ${
-                  a === abschnitt ? "bg-haupt-hell text-haupt-dunkel" : "text-leise hover:text-text"
-                }`}
+                aria-current={a === abschnitt ? "true" : undefined}
+                className={cn(
+                  "inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3.5 text-[15px] font-semibold transition-colors",
+                  a === abschnitt ? "border-haupt/30 bg-haupt-hell text-haupt-dunkel" : "border-transparent text-leise hover:bg-flaeche hover:text-text",
+                )}
               >
-                {fertig && <span aria-hidden className="mr-1 text-haupt">✓</span>}
+                {fertig && <Check aria-hidden className="size-4 text-haupt" strokeWidth={3} />}
                 {tx.abschnitte[a]}
+                {fertig && <span className="sr-only">({tx.fortschritt.erledigt})</span>}
               </button>
             );
           })}
         </div>
-      </div>
+      </nav>
 
       {/* Verlauf */}
-      <div className="space-y-4" aria-live="polite">
-        <Blase rolle="ki">{tx.einstiegsfrage[abschnitt]}</Blase>
+      <div className="flex flex-col gap-5" aria-live="polite">
+        <KiZeile>{tx.einstiegsfrage[abschnitt]}</KiZeile>
         {verlauf.map((m, i) =>
           m.varianten?.length ? (
             <div key={i} className="space-y-3">
-              <Blase rolle="ki">{m.text}</Blase>
-              <div className="grid gap-3">
+              <KiZeile>{m.text}</KiZeile>
+              <div className="grid gap-3 sm:pl-10">
                 {m.varianten.map((v, nr) => {
                   const gewaehlt = uebernommen[`${abschnitt}-${i}`] === nr;
                   return (
-                    <div key={nr} className={`rounded-2xl border bg-flaeche p-4 ${gewaehlt ? "border-haupt ring-2 ring-haupt/20" : "border-linie"}`}>
-                      <p className="mb-2 text-xs font-bold uppercase tracking-wider text-haupt">{tx.chat.varianteArten[v.art] ?? v.art}</p>
-                      <p className="whitespace-pre-line text-[15px] leading-relaxed">{v.vorschau}</p>
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        <Knopf className="!min-h-11" onClick={() => uebernehmen(i, v, nr)} disabled={gewaehlt}>
-                          {gewaehlt ? "✓ " : ""}
-                          {tx.chat.uebernehmen}
-                        </Knopf>
+                    <div
+                      key={nr}
+                      className={cn("rounded-lg border bg-flaeche p-4 shadow-leise transition-colors sm:p-5", gewaehlt ? "border-haupt ring-4 ring-haupt/15" : "border-linie")}
+                    >
+                      <p className="mb-2 text-sm font-bold text-haupt-dunkel">{tx.chat.varianteArten[v.art] ?? v.art}</p>
+                      <p className="whitespace-pre-line text-[16px] leading-relaxed">{v.vorschau}</p>
+                      <div className="mt-4 flex flex-wrap gap-2">
+                        <Button size="sm" onClick={() => uebernehmen(i, v, nr)} disabled={gewaehlt}>
+                          {gewaehlt && <Check aria-hidden strokeWidth={3} />}
+                          {gewaehlt ? tx.chat.gewaehlt : tx.chat.uebernehmen}
+                        </Button>
                         {onBearbeiten && (
-                          <Knopf art="zweit" className="!min-h-11" onClick={() => uebernehmen(i, v, nr, true)}>
+                          <Button size="sm" variant="outline" onClick={() => uebernehmen(i, v, nr, true)}>
                             {tx.chat.uebernehmenBearbeiten}
-                          </Knopf>
+                          </Button>
                         )}
                       </div>
                     </div>
@@ -147,37 +169,43 @@ export function ErzaehlenBereich({ ctx, onBearbeiten }: { ctx: EditorKontext; on
                 })}
               </div>
               {uebernommen[`${abschnitt}-${i}`] !== undefined && i === verlauf.length - 1 && (
-                <div className="flex flex-wrap items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3 sm:pl-10">
                   <p className="text-[15px] text-leise">{naechster ? tx.chat.uebernommen : tx.chat.fertigAlle}</p>
                   {naechster && (
-                    <Knopf art="zweit" onClick={() => setAbschnitt(naechster)}>
+                    <Button size="sm" variant="outline" onClick={() => setAbschnitt(naechster)}>
                       {t(tx.chat.naechsterAbschnitt, { abschnitt: tx.abschnitte[naechster] })}
-                    </Knopf>
+                    </Button>
                   )}
                 </div>
               )}
             </div>
+          ) : m.rolle === "ki" ? (
+            <KiZeile key={i}>{m.text}</KiZeile>
           ) : (
-            <Blase key={i} rolle={m.rolle}>{m.text}</Blase>
+            <div key={i} className="flex flex-col items-end">
+              <Bubble align="end" className="max-w-[88%]">
+                <BubbleContent>
+                  <span className="sr-only">{tx.chat.vonDir} </span>
+                  {m.text}
+                </BubbleContent>
+              </Bubble>
+            </div>
           ),
         )}
         {laeuft && (
-          <Blase rolle="ki">
-            <span className="inline-flex items-center gap-2 text-leise">
-              <span className="h-2 w-2 animate-pulse rounded-full bg-haupt" />
-              {tx.chat.denkt}
-            </span>
-          </Blase>
+          <KiZeile ohneAnsage>
+            <DenktNach saetze={tx.denkt.saetze} />
+          </KiZeile>
         )}
         {fehler && !laeuft && (
-          <div className="space-y-2">
+          <div className="space-y-2 sm:pl-10">
             <Hinweis art={fehler.code === "limit" ? "warnung" : "fehler"}>
               {fehler.fehler} {fehler.code !== "limit" && tx.chat.fehlerHinweis}
             </Hinweis>
             {fehler.code !== "limit" && fehler.code !== "ki_aus" && (
-              <Knopf art="zweit" onClick={() => void anfragen(abschnitt, verlauf)}>
+              <Button size="sm" variant="outline" onClick={() => void anfragen(abschnitt, verlauf)}>
                 {tx.chat.nochmal}
-              </Knopf>
+              </Button>
             )}
           </div>
         )}
@@ -185,72 +213,62 @@ export function ErzaehlenBereich({ ctx, onBearbeiten }: { ctx: EditorKontext; on
       </div>
 
       {/* Eingabe */}
-      <div className="mt-5 rounded-2xl border border-linie bg-flaeche p-3 focus-within:border-haupt">
-        <textarea
-          value={eingabe}
-          onChange={(e) => setEingabe(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) senden();
-          }}
-          rows={4}
-          placeholder={sprache.hoertZu ? tx.chat.zuhoeren : tx.chat.eingabePlatzhalter}
-          className="w-full resize-y bg-transparent px-1 text-[16px] leading-relaxed focus:outline-none"
-          aria-label={tx.chat.eingabePlatzhalter}
-        />
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex gap-2">
-            {sprache.verfuegbar && (
-              <Knopf
-                art={sprache.hoertZu ? "haupt" : "zweit"}
-                className="!min-h-11"
-                onClick={() => {
-                  if (sprache.hoertZu) sprache.stopp();
-                  else {
-                    vorSprache.current = eingabe.trim();
-                    sprache.start();
-                  }
-                }}
-                aria-pressed={sprache.hoertZu}
-              >
-                <MikroIcon />
-                {sprache.hoertZu ? tx.chat.sprechenStopp : tx.chat.sprechen}
-              </Knopf>
-            )}
-            {(abschnitt === "hobbys" || abschnitt === "sprachen") && naechster && (
-              <Knopf art="leise" className="!min-h-11" onClick={() => setAbschnitt(naechster)}>
-                {tx.chat.ueberspringen}
-              </Knopf>
-            )}
-          </div>
-          <Knopf className="!min-h-11" onClick={senden} disabled={!eingabe.trim() || laeuft}>
-            {tx.chat.senden}
-          </Knopf>
-        </div>
-        {sprache.fehler && <p className="mt-2 text-sm text-fehler">{tx.chat.sprechenFehler}</p>}
-      </div>
+      <ChatEingabe
+        className="mt-6"
+        wert={eingabe}
+        onWertChange={setEingabe}
+        onSenden={senden}
+        sendenGesperrt={laeuft}
+        texte={{
+          label: tx.chat.eingabeLabel,
+          platzhalter: tx.chat.eingabePlatzhalter,
+          zuhoeren: tx.chat.zuhoeren,
+          senden: tx.chat.senden,
+          sprechen: tx.chat.sprechen,
+          sprechenStopp: tx.chat.sprechenStopp,
+          tastenHinweis: tx.chat.tastenHinweis,
+        }}
+        mikrofon={
+          sprache.verfuegbar
+            ? {
+                hoertZu: sprache.hoertZu,
+                onStart: () => {
+                  vorSprache.current = eingabe.trim();
+                  sprache.start();
+                },
+                onStopp: sprache.stopp,
+              }
+            : null
+        }
+        aktionen={
+          (abschnitt === "hobbys" || abschnitt === "sprachen") && naechster ? (
+            <Button size="sm" variant="ghost" onClick={() => setAbschnitt(naechster)}>
+              {tx.chat.ueberspringen}
+            </Button>
+          ) : null
+        }
+      />
+      {sprache.fehler && !mikroGesperrt && <p className="mt-2 text-sm text-fehler">{tx.chat.sprechenFehler}</p>}
     </div>
   );
 }
 
-function Blase({ rolle, children }: { rolle: "nutzer" | "ki"; children: ReactNode }) {
+/** Nachricht der KI: links, mit kleinem Logo-Kreis. */
+function KiZeile({ children, ohneAnsage = false }: { children: ReactNode; ohneAnsage?: boolean }) {
+  const tx = texte().editor.chat;
   return (
-    <div className={`flex ${rolle === "nutzer" ? "justify-end" : "justify-start"}`}>
-      <div
-        className={`max-w-[88%] whitespace-pre-line rounded-2xl px-4 py-3 text-[15.5px] leading-relaxed ${
-          rolle === "nutzer" ? "rounded-br-md bg-haupt text-white" : "rounded-bl-md border border-linie bg-flaeche"
-        }`}
-      >
-        {children}
-      </div>
+    <div className="flex items-end gap-2">
+      <Avatar size="sm" aria-hidden>
+        <AvatarFallback className="bg-haupt text-white">{produktnameAnzeige().charAt(0).toUpperCase()}</AvatarFallback>
+      </Avatar>
+      <BubbleGroup>
+        <Bubble variant="muted">
+          <BubbleContent>
+            {!ohneAnsage && <span className="sr-only">{tx.vonKi} </span>}
+            {children}
+          </BubbleContent>
+        </Bubble>
+      </BubbleGroup>
     </div>
-  );
-}
-
-function MikroIcon() {
-  return (
-    <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="9" y="2" width="6" height="12" rx="3" />
-      <path d="M5 10a7 7 0 0 0 14 0M12 17v5" />
-    </svg>
   );
 }

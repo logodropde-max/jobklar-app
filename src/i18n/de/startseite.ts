@@ -1,5 +1,21 @@
 /** Texte: Startseite und Einstieg (Du-Ansprache, einfache Sprache, kurze Sätze). */
 export const startseite = {
+  menue: {
+    navLabel: "Hauptmenü",
+    logoLabel: "{name}, zur Startseite",
+    menue: "Menü",
+    zu: "Schließen",
+    oeffnen: "Menü öffnen",
+    schliessen: "Menü schließen",
+    punkte: {
+      soGehts: "So geht's",
+      vorlagen: "Vorlagen",
+      fotos: "Bewerbungsfotos",
+      preise: "Preise",
+      fragen: "Fragen",
+      anmelden: "Anmelden",
+    },
+  },
   hero: {
     kicker: "Lebenslauf und Anschreiben",
     // Die Überschrift ist der Slogan aus der Konfiguration.
@@ -7,6 +23,16 @@ export const startseite = {
     knopf: "Kostenlos starten",
     klein: "Ohne Konto loslegen. Ein Konto brauchst du erst beim Speichern.",
     beispielZeigen: "Beispiel ansehen",
+    // Ergänzt den Schriftzug in der Hauptüberschrift (nur für Vorlesegeräte und Suchmaschinen).
+    h1Zusatz: "Lebenslauf und Anschreiben in wenigen Minuten",
+  },
+  fakten: {
+    titel: "Auf einen Blick",
+    liste: [
+      { kopf: "Schnell fertig", wert: "10 Min.", text: "bis zum fertigen Lebenslauf" },
+      { kopf: "Deutsches Format", wert: "DIN 5008", text: "Anschreiben im deutschen Standard" },
+      { kopf: "Datenschutz", wert: "EU", text: "Server und Daten in der EU" },
+    ],
   },
   beispiel: {
     titel: "So sieht das Ergebnis aus",
@@ -14,11 +40,44 @@ export const startseite = {
   },
   schritte: {
     titel: "In drei Schritten fertig",
+    kicker: "So geht's",
+    text: "Du brauchst kein Formular und keine Vorlage aus dem Netz. Du erzählst, wir bringen es in Form.",
+    // Kurze Vorteile je Schritt, gleiche Reihenfolge wie die Liste darunter.
+    vorteile: [
+      ["Tippen oder einsprechen", "Rückfragen statt Formulare", "Nichts wird erfunden"],
+      ["Zwei bis drei Varianten pro Abschnitt", "Alles bleibt änderbar", "Abschluss-Check findet Lücken"],
+      ["Sechs Vorlagen im deutschen Format", "Live-Vorschau vor dem Download", "Anschreiben nach DIN 5008"],
+    ],
     liste: [
       { titel: "Erzählen", text: "Schreib oder sprich locker, was du gemacht hast. Die KI fragt nach, wenn etwas fehlt." },
       { titel: "Auswählen", text: "Du bekommst zwei bis drei gute Formulierungen und nimmst die, die zu dir passt." },
       { titel: "Herunterladen", text: "Vorlage wählen, Vorschau ansehen, sauberes PDF herunterladen. Fertig." },
     ],
+  },
+  funktionen: {
+    kicker: "Funktionen",
+    titel: "Alles drin für deine Bewerbung",
+    text: "Vom ersten Satz bis zum fertigen PDF. Ohne Vorkenntnisse.",
+    liste: [
+      { titel: "Erzähl-Chat mit Rückfragen", text: "Du erzählst locker, was du gemacht hast. Fehlt etwas Wichtiges, fragt die KI kurz nach." },
+      { titel: "Spracheingabe", text: "Keine Lust zu tippen? Sprich einfach drauflos, wenn dein Browser das unterstützt." },
+      { titel: "Abschluss-Check", text: "Zum Schluss ein Blick auf Lücken, Tippfehler und unklare Stellen. Mit konkreten Vorschlägen." },
+      { titel: "Anschreiben in drei Tönen", text: "Sachlich, motiviert oder kurz. Immer im Aufbau nach DIN 5008." },
+      { titel: "Sechs Vorlagen mit Live-Vorschau", text: "Du siehst sofort, wie dein Lebenslauf aussieht. Wechseln geht mit einem Klick." },
+      { titel: "Bewerbungsfotos aus Selfies", text: "Aus ein paar Selfies werden natürliche Bewerbungsfotos. Du bleibst erkennbar." },
+    ],
+  },
+  rad: {
+    kicker: "Vorlagen",
+    titel: "Sechs Vorlagen. Eine passt zu dir.",
+    text: "Dreh am Rad und sieh dir jede Vorlage mit einem Beispiel an. Wechseln kannst du später jederzeit.",
+    radLabel: "Vorlage auswählen",
+    hinweis: "Ziehen, klicken oder Pfeiltasten nutzen.",
+    zurueck: "Vorherige Vorlage",
+    weiter: "Nächste Vorlage",
+    zaehler: "{nr} von {anzahl}",
+    ansage: "Vorlage {name}, {nr} von {anzahl}",
+    vorschauLabel: "Beispiel-Lebenslauf in der Vorlage {name}",
   },
   vorteile: {
     titel: "Warum das einfacher ist",

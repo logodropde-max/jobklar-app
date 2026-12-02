@@ -8,6 +8,35 @@ export const editor = {
     check: "Check",
     download: "Download",
   },
+  /** Vier Schritte im Fortschritt oben. Sie fassen die sechs Bereiche zusammen. */
+  schritte: {
+    erzaehlen: "Erzählen",
+    feinschliff: "Feinschliff",
+    anschreiben: "Anschreiben",
+    fertig: "Fertig",
+  },
+  fortschritt: {
+    label: "Fortschritt deiner Bewerbung",
+    schritt: "Schritt {nr} von {gesamt}",
+    erledigt: "erledigt",
+    gesperrt: "Noch gesperrt. Mach zuerst „{schritt}“ fertig.",
+    gesperrtTitel: "Noch nicht möglich",
+    unterbereiche: "Bereiche in diesem Schritt",
+    weiter: "Weiter zu: {schritt}",
+    abschnitteLabel: "Abschnitte des Lebenslaufs",
+  },
+  /** Sätze, die wechseln, solange die KI arbeitet */
+  denkt: {
+    saetze: ["Lese deine Angaben", "Ordne deine Erfahrung", "Formuliere Varianten", "Prüfe die Rechtschreibung"],
+  },
+  meldungen: {
+    kiFehler: "Das hat gerade nicht geklappt",
+    gespeichert: "Im Konto gespeichert",
+    speichernFehler: "Speichern hat nicht geklappt",
+    pdfLaeuft: "PDF wird erstellt …",
+    pdfFertig: "PDF fertig",
+    pdfFehler: "PDF nicht erstellt",
+  },
   abschnitte: {
     persoenlich: "Über dich",
     erfahrung: "Berufserfahrung",
@@ -44,6 +73,13 @@ export const editor = {
     nochmal: "Nochmal versuchen",
     fehlerHinweis: "Deine Eingabe ist nicht verloren.",
     fertigAlle: "Alle Abschnitte sind ausgefüllt. Schau dir die Vorschau an oder wähl ein Design.",
+    eingabeLabel: "Deine Antwort",
+    tastenHinweis: "Strg + Enter sendet",
+    mikroGesperrtTitel: "Mikrofon nicht freigegeben",
+    mikroGesperrtText: "Erlaub das Mikrofon in deinem Browser oder schreib einfach.",
+    vonKi: "Frage:",
+    vonDir: "Deine Antwort:",
+    gewaehlt: "Übernommen",
   },
   bearbeiten: {
     titel: "Alles direkt bearbeiten",
@@ -110,6 +146,7 @@ export const editor = {
     bewerbungsfotosLeer: "Noch keine Bewerbungsfotos? Aus ein paar Selfies werden natürliche Bewerbungsfotos.",
     bewerbungsfotosLink: "Bewerbungsfotos erstellen",
     fotoWaehlen: "Dieses Foto nehmen",
+    vorlageHinweis: "Die kleinen Bilder zeigen ein Beispiel in deiner Farbe.",
   },
   anschreiben: {
     titel: "Anschreiben",
@@ -121,6 +158,13 @@ export const editor = {
     plzOrt: "PLZ und Ort",
     ton: "Ton",
     toene: { sachlich: "Sachlich", motiviert: "Motiviert", kurz: "Kurz" },
+    /** Kurzer Beispielsatz je Ton (zeigt nur den Klang, steht so nicht im Anschreiben) */
+    tonBeispiele: {
+      sachlich: "„Ich bringe vier Jahre Erfahrung im Verkauf mit.“",
+      motiviert: "„Diese Stelle passt genau zu dem, was ich gern mache.“",
+      kurz: "„Vier Jahre Verkauf. Ab sofort verfügbar.“",
+    },
+    inhalt: "Dein Anschreiben",
     erzeugen: "Anschreiben erzeugen",
     neuErzeugen: "Neu erzeugen",
     laeuft: "Wird geschrieben …",

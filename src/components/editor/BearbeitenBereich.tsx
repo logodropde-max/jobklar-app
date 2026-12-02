@@ -1,11 +1,15 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { ArrowDown, ArrowUp, Plus, Trash2, Undo2, X } from "lucide-react";
 import type { AbschnittDaten, AbschnittId, FeinschliffAktion, Kenntnis, KiFehler, KiFeinschliffAnfrage, Lebenslauf, PersoenlicheDaten, Sprache, Station } from "@/lib/types";
 import { neueId } from "@/lib/leer";
 import { texte } from "@/i18n";
-import { Knopf } from "@/components/ui/Knopf";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Karte, Hinweis } from "@/components/ui/Karte";
+import { DenktNach } from "@/components/ui/denkt-nach";
+import { melde } from "@/components/ui/toaster";
 import { Auswahl, Feld, Textfeld } from "./Feld";
 import { postJson } from "./api";
 import { abschnittDaten, abschnittErsetzen } from "./uebernehmen";
@@ -27,7 +31,7 @@ export function BearbeitenBereich({ ctx }: { ctx: EditorKontext }) {
 
   return (
     <div className="space-y-6">
-      <h2 className="text-2xl font-bold">{tx.bearbeiten.titel}</h2>
+      <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">{tx.bearbeiten.titel}</h2>
 
       <Karte>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -152,17 +156,22 @@ function Liste<T extends { id: string }>({
       {eintraege.map((e, i) => (
         <div key={e.id} className="flex items-end gap-2">
           {zeile(e, (n) => setzen(eintraege.map((x, j) => (j === i ? n : x))))}
-          <button
+          <Button
+            variant="ghost"
+            size="icon"
             onClick={() => setzen(eintraege.filter((_, j) => j !== i))}
-            className="mb-1 grid h-11 w-11 shrink-0 place-items-center rounded-xl text-leise hover:bg-fehler/5 hover:text-fehler"
+            className="shrink-0 text-leise hover:bg-fehler/5 hover:text-fehler"
             aria-label={tx.loeschen}
             title={tx.loeschen}
           >
-            ✕
-          </button>
+            <X aria-hidden className="size-5" />
+          </Button>
         </div>
       ))}
-      <Knopf art="zweit" onClick={() => setzen([...eintraege, neu()])}>+ {tx.hinzufuegen}</Knopf>
+      <Button variant="outline" size="sm" onClick={() => setzen([...eintraege, neu()])}>
+        <Plus aria-hidden />
+        {tx.hinzufuegen}
+      </Button>
     </div>
   );
 }
@@ -186,7 +195,7 @@ function StationenKarte({ ctx, abschnitt, liste, setzen }: { ctx: EditorKontext;
       </div>
       <div className="space-y-5">
         {liste.map((s, i) => (
-          <div key={s.id} className="rounded-xl border border-linie p-4">
+          <Card key={s.id} className="p-4 shadow-none">
             <div className="grid gap-3 sm:grid-cols-2">
               <Feld label={f.titel} value={s.titel} onChange={(e) => aend(i, { ...s, titel: e.target.value })} className="sm:col-span-2" />
               <Feld label={f.organisation} value={s.organisation} onChange={(e) => aend(i, { ...s, organisation: e.target.value })} />
@@ -202,15 +211,25 @@ function StationenKarte({ ctx, abschnitt, liste, setzen }: { ctx: EditorKontext;
               />
             </div>
             <div className="mt-3 flex flex-wrap gap-1">
-              <Knopf art="leise" className="!min-h-10 !px-3 text-sm" onClick={() => schieben(i, -1)} disabled={i === 0}>↑ {tx.bearbeiten.hoch}</Knopf>
-              <Knopf art="leise" className="!min-h-10 !px-3 text-sm" onClick={() => schieben(i, 1)} disabled={i === liste.length - 1}>↓ {tx.bearbeiten.runter}</Knopf>
-              <Knopf art="leise" className="!min-h-10 !px-3 text-sm !text-fehler" onClick={() => setzen(liste.filter((_, j) => j !== i))}>{tx.bearbeiten.loeschen}</Knopf>
+              <Button variant="ghost" size="sm" onClick={() => schieben(i, -1)} disabled={i === 0}>
+                <ArrowUp aria-hidden />
+                {tx.bearbeiten.hoch}
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => schieben(i, 1)} disabled={i === liste.length - 1}>
+                <ArrowDown aria-hidden />
+                {tx.bearbeiten.runter}
+              </Button>
+              <Button variant="ghost" size="sm" className="text-fehler hover:bg-fehler/5" onClick={() => setzen(liste.filter((_, j) => j !== i))}>
+                <Trash2 aria-hidden />
+                {tx.bearbeiten.loeschen}
+              </Button>
             </div>
-          </div>
+          </Card>
         ))}
-        <Knopf art="zweit" onClick={() => setzen([...liste, { id: neueId(), titel: "", organisation: "", von: "", bis: "", punkte: [] }])}>
-          + {tx.bearbeiten.stationNeu}
-        </Knopf>
+        <Button variant="outline" onClick={() => setzen([...liste, { id: neueId(), titel: "", organisation: "", von: "", bis: "", punkte: [] }])}>
+          <Plus aria-hidden />
+          {tx.bearbeiten.stationNeu}
+        </Button>
       </div>
     </Karte>
   );
@@ -246,6 +265,7 @@ function Feinschliff({ ctx, abschnitt }: { ctx: EditorKontext; abschnitt: Abschn
     setLaeuft(null);
     if (!r.ok) {
       setFehler(r.fehler);
+      melde.fehler(texte().editor.meldungen.kiFehler, r.fehler.fehler);
       return;
     }
     const neu = r.daten.daten ?? r.daten.varianten?.[0]?.daten;
@@ -263,29 +283,31 @@ function Feinschliff({ ctx, abschnitt }: { ctx: EditorKontext; abschnitt: Abschn
     <div className="w-full">
       <div className="flex flex-wrap gap-2">
         {(["kuerzer", "professioneller", "passender"] as const).map((a) => (
-          <button
-            key={a}
-            onClick={() => void los(a)}
-            disabled={!!laeuft}
-            className="min-h-10 rounded-full border border-linie bg-grund px-3 text-sm font-semibold text-text hover:border-haupt disabled:opacity-50"
-          >
+          <Button key={a} variant="outline" size="sm" onClick={() => void los(a)} disabled={!!laeuft} className="bg-grund">
             {laeuft === a ? tx.laeuft : tx[a]}
-          </button>
+          </Button>
         ))}
         {vorher && !laeuft && (
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={() => {
               ctx.aendern((p) => ({ ...p, lebenslauf: abschnittErsetzen(p.lebenslauf, vorher) }));
               setVorher(null);
               setInfo(null);
             }}
-            className="min-h-10 rounded-full px-3 text-sm font-semibold text-haupt hover:bg-haupt-hell"
           >
-            ↶ {tx.rueckgaengig}
-          </button>
+            <Undo2 aria-hidden />
+            {tx.rueckgaengig}
+          </Button>
         )}
       </div>
-      {info && <p className="mt-2 text-sm text-leise">{info}</p>}
+      {laeuft && (
+        <div className="mt-3">
+          <DenktNach saetze={texte().editor.denkt.saetze} />
+        </div>
+      )}
+      {info && !laeuft && <p className="mt-2 text-sm text-leise">{info}</p>}
       {fehler && (
         <div className="mt-2">
           <Hinweis art="fehler">{fehler.fehler}</Hinweis>

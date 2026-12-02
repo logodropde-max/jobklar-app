@@ -1,11 +1,17 @@
 import "server-only";
 import { supabaseAdmin } from "./supabase/admin";
 import type { AboInfo } from "./types";
+import { istTestmodus } from "./testmodus";
 
 const KEIN_ABO: AboInfo = { plan: null, status: "keins", zugangBis: null, verlaengertAm: null, kuendbar: false };
 
 /** Abo-Status eines Nutzers. Download ist frei, solange zugangBis in der Zukunft liegt. */
 export async function aboInfo(nutzerId: string | null | undefined): Promise<AboInfo> {
+  if (istTestmodus() && nutzerId) {
+    // Testmodus: Test-Abo aus dem Cookie, ohne Lemon Squeezy.
+    const test = await (await import("./testmodus/server")).testAbo();
+    if (test) return test;
+  }
   if (!nutzerId || !process.env.SUPABASE_SERVICE_ROLE_KEY) return KEIN_ABO;
   const { data } = await supabaseAdmin()
     .from("abos")

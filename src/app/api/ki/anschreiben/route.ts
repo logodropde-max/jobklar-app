@@ -5,11 +5,15 @@ import { anschreibenAnfrageSchema, anschreibenKiSchema } from "@/ki/schemas";
 import { heuteDe, neueId } from "@/lib/leer";
 import type { Anschreiben } from "@/lib/types";
 
+import { istTestmodus } from "@/lib/testmodus";
+import { testAnschreiben } from "@/lib/testmodus/ki";
+
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
 /** Anschreiben nach DIN 5008 aus Lebenslauf und Stellenanzeige, Ton sachlich/motiviert/kurz. */
 export async function POST(req: Request) {
+  if (istTestmodus()) return testAnschreiben(req);
   return kiJsonRoute(req, anschreibenAnfrageSchema, async (e) => {
     const datum = heuteDe();
     const { daten, eingabeTokens, ausgabeTokens } = await kiJson({

@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { istTestmodus, supabaseEingerichtet } from "@/lib/testmodus";
 
 /** Supabase im Namen des angemeldeten Nutzers (RLS greift). */
 export async function supabaseServer() {
@@ -24,6 +25,8 @@ export async function supabaseServer() {
 
 /** Angemeldeter Nutzer oder null. */
 export async function aktuellerNutzer() {
+  // Ohne Supabase-Schlüssel: im Testmodus der Test-Nutzer, sonst niemand.
+  if (!supabaseEingerichtet()) return istTestmodus() ? (await import("@/lib/testmodus/server")).testNutzer() : null;
   const sb = await supabaseServer();
   const { data } = await sb.auth.getUser();
   return data.user ?? null;

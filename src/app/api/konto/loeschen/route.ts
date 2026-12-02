@@ -2,11 +2,19 @@ import { NextResponse } from "next/server";
 import { aktuellerNutzer, supabaseServer } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { aboKuendigen } from "@/lib/zahlung/lemonsqueezy";
+import { istTestKonto } from "@/lib/testmodus";
 
 /** „Alle meine Daten löschen“: Abo kündigen, Dateien löschen, Konto löschen (Tabellen folgen per Cascade). */
 export async function POST() {
   const nutzer = await aktuellerNutzer();
   if (!nutzer) return NextResponse.json({ fehler: "Bitte melde dich kurz an.", code: "nicht_angemeldet" }, { status: 401 });
+  if (istTestKonto()) {
+    // Testmodus ohne Supabase: Test-Abo, Test-Fotos und Test-Anmeldung entfernen. Der Browser leert seinen Speicher selbst.
+    const test = await import("@/lib/testmodus/server");
+    test.testFotos.allesVon(nutzer.id);
+    await test.testAllesLoeschen();
+    return NextResponse.json({ ok: true });
+  }
   const sb = supabaseAdmin();
   const id = nutzer.id;
 

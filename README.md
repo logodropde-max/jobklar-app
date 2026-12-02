@@ -6,6 +6,23 @@ Dazu: 6 Vorlagen, Live-Vorschau, ATS-taugliches PDF, faires Abo und Bewerbungsfo
 
 Mobile first, nur Deutsch (alle Texte liegen trotzdem in der Sprachdatei `src/i18n/`).
 
+## Testmodus
+
+Ohne `.env` und ohne Konten lässt sich die ganze App durchklicken, es entstehen keine Kosten:
+
+```bash
+npm install
+npm run dev
+```
+
+Dann <http://localhost:3000> öffnen. Oben steht ein gelbes Band „Testmodus“. Die KI antwortet mit Beispielen, das Login meldet dich
+als „Test Nutzer“ an, der Kaufknopf schaltet ein Test-Abo frei (Kündigen setzt es zurück), der PDF-Download funktioniert wie echt,
+Fotos liefern Beispielbilder, E-Mails landen nur in der Konsole. Daten liegen nur im Browser.
+
+Der Testmodus ist automatisch an, wenn `npm run dev` läuft und kein `ANTHROPIC_API_KEY` gesetzt ist. Mit `NEXT_PUBLIC_TESTMODUS=1`
+in `.env.local` lässt er sich auch mit Schlüsseln einschalten. In Produktion (`VERCEL_ENV=production` oder `NODE_ENV=production`)
+ist er nie aktiv. Zentrale Abfrage: `istTestmodus()` in `src/lib/testmodus.ts`.
+
 ---
 
 ## Entscheidungen
@@ -15,7 +32,8 @@ Mobile first, nur Deutsch (alle Texte liegen trotzdem in der Sprachdatei `src/i1
 | Grundlage | **Neu gebaut mit Next.js 15 (App Router, TypeScript)** statt Reactive Resume | Reactive Resume braucht einen eigenen Server mit Postgres, einem Headless-Chrome (Browserless) für den PDF-Export und S3-Speicher. Das passt nicht zu Vercel + Supabase. Ideen (Datenmodell mit Abschnitten, Vorlagen-System, Live-Vorschau) sind übernommen, **kein Code**. Deshalb ist kein MIT-Lizenzhinweis von Reactive Resume nötig. |
 | PDF | `@react-pdf/renderer` auf dem Server | Echter Text (durchsuchbar, ATS-tauglich), sauberer Seitenumbruch, läuft ohne Chrome auf Vercel. |
 | Schriften | Lato und PT Serif (SIL Open Font License), Helvetica (PDF-Standardschrift) | Kommerziell nutzbar. Lizenztexte in `public/fonts/`. |
-| Icons | Eigene SVGs | Keine Lizenzfragen. |
+| Icons | `lucide-react` (ISC-Lizenz), Google-Logo als Inline-SVG | Kommerziell nutzbar. |
+| Oberfläche | Bausteine nach shadcn (`src/components/ui/`), Vorlagen von 21st.dev angepasst, Bewegung mit `motion` und `gsap` | Lizenzhinweise stehen im Dateikopf der Komponenten, Medien in `docs/medien-lizenzen.md`. |
 | Hosting | Vercel, Region Frankfurt (`fra1`) | |
 | Datenbank, Login, Dateien | Supabase, Region EU | Persönliche Daten nur in der EU. |
 | KI | Anthropic Claude, Modell per Umgebungsvariable | Standard: aktuelles Sonnet-Modell, kleines Modell für einfache Prüfungen. |
@@ -29,10 +47,14 @@ Mobile first, nur Deutsch (alle Texte liegen trotzdem in der Sprachdatei `src/i1
 
 Alle Platzhalter stehen in **einer Datei**: `src/config/produkt.ts`.
 
-`[PRODUKTNAME]`, `[DOMAIN]`, `[SLOGAN]`, `[PREIS_MONAT]`, `[PREIS_3MONATE]`, `[PREIS_FOTOSET]`, `[HAUPTFARBE]`, `[SUPPORT_EMAIL]`, `[FIRMENNAME_ADRESSE]`
+`[PRODUKTNAME]`, `[DOMAIN]`, `[SLOGAN]`, `[PREIS_MONAT]`, `[PREIS_3MONATE]`, `[PREIS_FOTOSET]`, `[SUPPORT_EMAIL]`, `[FIRMENNAME_ADRESSE]`
 
 Seite, E-Mails, PDFs und der KI-System-Prompt lesen die Werte von dort. Zum Ersetzen nur den Text in Anführungszeichen ändern,
-z. B. `name: "Jobklar"`. Solange `[HAUPTFARBE]` kein Hex-Wert ist, nutzt die Seite technisch `#1E5F55`.
+z. B. `name: "Jobklar"`. Die Hauptfarbe ist gesetzt (`#15803D`, Grün). Solange der Name ein Platzhalter ist, zeigen der große
+Schriftzug im Hero und die Unterschrift im Fuß technisch „Jobklar“ (`produktnameAnzeige()`), überall sonst bleibt der Platzhalter sichtbar.
+Echte Kundenstimmen trägst du in `STIMMEN` ein. Solange die Liste leer ist, zeigt die Startseite keinen Stimmen-Abschnitt.
+Beispielbilder für den Foto-Vergleich und den Testmodus gehören nach `public/beispiele/fotos/` (`business-vorher.webp`,
+`business-nachher.webp`, `freundlich-…`, `hell-…`). Solange sie fehlen, erscheint „Beispielbild folgt“.
 
 Weitere Platzhalter stehen in den Rechtstexten (`src/i18n/de/recht.ts`), z. B. `[UST_ID]`, `[GPU-DIENST …]`.
 

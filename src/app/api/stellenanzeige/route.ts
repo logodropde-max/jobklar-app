@@ -4,6 +4,9 @@ import { de } from "@/i18n/de";
 import { htmlZuText, istPrivateIp, urlPruefen } from "@/lib/ki/stellenanzeige";
 import { MAX_ZEICHEN } from "@/lib/ki/begrenzung";
 
+import { istTestmodus } from "@/lib/testmodus";
+import { testStellenanzeige } from "@/lib/testmodus/ki";
+
 export const runtime = "nodejs";
 export const maxDuration = 20;
 
@@ -22,6 +25,7 @@ async function hostSicher(url: URL): Promise<boolean> {
 
 /** Stellenanzeige per Link holen. Eingabe { url }, Ausgabe { text }. */
 export async function POST(req: Request) {
+  if (istTestmodus()) return testStellenanzeige();
   const eingabe = z.object({ url: z.string().max(2000) }).safeParse(await req.json().catch(() => null));
   if (!eingabe.success) return fehler(de.ki.stellenanzeige.ungueltigeUrl);
   let url = urlPruefen(eingabe.data.url);

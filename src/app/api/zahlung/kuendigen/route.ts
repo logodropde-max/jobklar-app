@@ -2,11 +2,20 @@ import { NextResponse } from "next/server";
 import { aktuellerNutzer } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { aboKuendigen } from "@/lib/zahlung/lemonsqueezy";
+import { istTestmodus } from "@/lib/testmodus";
 
 /** Kündigt das laufende Monatsabo. Zugang bleibt bis Periodenende. */
 export async function POST() {
   const nutzer = await aktuellerNutzer();
   if (!nutzer) return NextResponse.json({ fehler: "Bitte melde dich kurz an.", code: "nicht_angemeldet" }, { status: 401 });
+  if (istTestmodus()) {
+    // Testmodus: Kündigen setzt das Test-Abo zurück.
+    const test = await import("@/lib/testmodus/server");
+    if (await test.testAbo()) {
+      await test.testAboZuruecksetzen();
+      return NextResponse.json({ ok: true, zugangBis: null });
+    }
+  }
   const sb = supabaseAdmin();
   const { data: abo } = await sb
     .from("abos")

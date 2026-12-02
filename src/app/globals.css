@@ -1,10 +1,14 @@
 @import "tailwindcss";
 
-/* Gestaltung: ruhig, warm, viel Weißraum. Hauptfarbe kommt aus src/config/produkt.ts (siehe layout.tsx). */
+/* Gestaltung: oben dunkel und filmisch, sonst hell, warm, viel Weißraum.
+   Eine Farbquelle: Die Hauptfarbe kommt aus src/config/produkt.ts (siehe layout.tsx).
+   Die shadcn-Namen weiter unten zeigen auf dieselben Werte, es gibt keine zweite Palette. */
 :root {
-  --haupt: #1e5f55;
+  --haupt: #15803d;
   --haupt-hell: color-mix(in srgb, var(--haupt) 10%, white);
   --haupt-dunkel: color-mix(in srgb, var(--haupt) 80%, black);
+  /* Helle Variante, nur auf dunklem Grund verwenden */
+  --akzent-hell: #4ade80;
   --grund: #fbfaf7;
   --flaeche: #ffffff;
   --text: #1c1b19;
@@ -12,12 +16,51 @@
   --linie: #e7e3dc;
   --warnung: #9a5b13;
   --fehler: #a3312a;
+  --radius: 14px;
+  --schatten-leise: 0 1px 2px rgb(28 27 25 / 0.04), 0 8px 24px -12px rgb(28 27 25 / 0.1);
+}
+
+/* Dunkler Bereich: Menü, Hero, Vorlagen-Rad */
+.bereich-dunkel {
+  --grund: #0b1210;
+  --flaeche: #121b18;
+  --text: #ecf5ef;
+  --text-leise: rgba(236, 245, 239, 0.66);
+  --linie: rgba(255, 255, 255, 0.1);
+  --haupt-hell: color-mix(in srgb, var(--akzent-hell) 14%, transparent);
+  --haupt-dunkel: var(--akzent-hell);
+  background: var(--grund);
+  color: var(--text);
+}
+
+/* shadcn-Namen, zeigen auf die Werte oben (in jedem Bereich neu berechnet) */
+:root,
+.bereich-dunkel {
+  --background: var(--grund);
+  --foreground: var(--text);
+  --card: var(--flaeche);
+  --card-foreground: var(--text);
+  --popover: var(--flaeche);
+  --popover-foreground: var(--text);
+  --muted: color-mix(in srgb, var(--linie) 45%, var(--grund));
+  --muted-foreground: var(--text-leise);
+  --border: var(--linie);
+  --input: var(--linie);
+  --ring: color-mix(in srgb, var(--haupt) 45%, white);
+  --primary: var(--haupt);
+  --primary-foreground: #ffffff;
+  --secondary: var(--flaeche);
+  --secondary-foreground: var(--text);
+  --accent: var(--haupt-hell);
+  --accent-foreground: var(--haupt-dunkel);
+  --destructive: var(--fehler);
 }
 
 @theme inline {
   --color-haupt: var(--haupt);
   --color-haupt-hell: var(--haupt-hell);
   --color-haupt-dunkel: var(--haupt-dunkel);
+  --color-akzent-hell: var(--akzent-hell);
   --color-grund: var(--grund);
   --color-flaeche: var(--flaeche);
   --color-text: var(--text);
@@ -25,16 +68,57 @@
   --color-linie: var(--linie);
   --color-warnung: var(--warnung);
   --color-fehler: var(--fehler);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+
+  --radius-sm: calc(var(--radius) - 6px);
+  --radius-md: calc(var(--radius) - 4px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --shadow-leise: var(--schatten-leise);
+
   --font-sans: var(--font-lato), ui-sans-serif, system-ui, sans-serif;
 }
 
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
 body {
   background: var(--grund);
   color: var(--text);
   font-family: var(--font-sans);
   font-size: 17px;
   line-height: 1.55;
+  overflow-x: clip;
 }
 h1, h2, h3 { letter-spacing: -0.015em; line-height: 1.2; }
-:focus-visible { outline: 3px solid color-mix(in srgb, var(--haupt) 45%, white); outline-offset: 2px; border-radius: 6px; }
+/* In der Basis-Ebene, damit Utility-Klassen (z. B. rounded-full, outline-none) Vorrang haben */
+@layer base {
+  :focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+  .bereich-dunkel :focus-visible { outline-color: var(--akzent-hell); }
+}
+
+/* Bewegung aus, Endzustand sofort sichtbar */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

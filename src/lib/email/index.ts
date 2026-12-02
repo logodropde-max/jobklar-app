@@ -1,6 +1,7 @@
 import "server-only";
 import { Resend } from "resend";
 import { PRODUKT, hauptfarbeCss } from "@/config/produkt";
+import { istTestmodus } from "@/lib/testmodus";
 
 const appUrl = () => process.env.NEXT_PUBLIC_APP_URL ?? `https://${PRODUKT.domain}`;
 
@@ -26,6 +27,11 @@ ${knopf}
 }
 
 export async function emailSenden(an: string, betreff: string, html: string): Promise<boolean> {
+  if (istTestmodus()) {
+    // Testmodus: E-Mails werden nicht verschickt, nur in die Konsole geschrieben.
+    console.log(`[Testmodus] E-Mail an ${an}\nBetreff: ${betreff}\n${html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()}`);
+    return true;
+  }
   if (!process.env.RESEND_API_KEY || !process.env.EMAIL_ABSENDER) {
     console.warn("E-Mail nicht gesendet: RESEND_API_KEY oder EMAIL_ABSENDER fehlt");
     return false;

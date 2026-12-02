@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { besitzerHolen } from "@/lib/fotos/besitzer";
+import { istTestmodus } from "@/lib/testmodus";
 
 const Anfrage = z.union([
   z.object({ fotoId: z.string().uuid() }),
@@ -14,6 +15,10 @@ export async function POST(req: Request) {
   const parsed = Anfrage.safeParse(await req.json().catch(() => null));
   const besitzer = await besitzerHolen(false);
   if (!parsed.success || !besitzer) return NextResponse.json({ fehler: "Nichts zum Löschen gefunden.", code: "ungueltig" }, { status: 400 });
+  if (istTestmodus()) {
+    const n = (await import("@/lib/testmodus/server")).testFotos.loeschen(besitzer.nutzerId ?? besitzer.anonSchluessel ?? "", parsed.data);
+    return NextResponse.json({ ok: true, geloescht: n });
+  }
   const sb = supabaseAdmin();
   const filter = besitzer.nutzerId ? `nutzer_id.eq.${besitzer.nutzerId}` : `anon_schluessel.eq.${besitzer.anonSchluessel}`;
   const { data: auftraege } = await sb.from("foto_auftraege").select("id").or(filter);

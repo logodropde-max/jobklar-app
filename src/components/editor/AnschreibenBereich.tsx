@@ -1,14 +1,26 @@
 "use client";
 
 import { useState } from "react";
+import { AlignLeft, Briefcase, Zap, type LucideIcon } from "lucide-react";
 import type { Anschreiben, KiAnschreibenAnfrage, KiFehler, Ton } from "@/lib/types";
 import { texte } from "@/i18n";
 import { Knopf } from "@/components/ui/Knopf";
 import { Karte, Hinweis } from "@/components/ui/Karte";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Field, FieldDescription, FieldLabel, FieldTitle } from "@/components/ui/field";
+import { DenktNach } from "@/components/ui/denkt-nach";
+import { melde } from "@/components/ui/toaster";
 import { Feld, Textfeld } from "./Feld";
 import { postJson } from "./api";
 import { ohneFoto } from "./uebernehmen";
 import type { EditorKontext } from "./kontext";
+
+/** Die drei Töne der Logik (Typ `Ton`), je mit Symbol. Namen und Beispielsätze kommen aus den Texten. */
+const TOENE: { ton: Ton; symbol: LucideIcon }[] = [
+  { ton: "sachlich", symbol: Briefcase },
+  { ton: "motiviert", symbol: Zap },
+  { ton: "kurz", symbol: AlignLeft },
+];
 
 /** Antwort von /api/ki/anschreiben: entweder { anschreiben: {...} } oder direkt die Felder. */
 type AnschreibenAntwort = Partial<Anschreiben> & { anschreiben?: Partial<Anschreiben> };
@@ -25,8 +37,8 @@ export function AnschreibenBereich({ ctx, beimAnlegen }: { ctx: EditorKontext; b
   if (!a) {
     return (
       <Karte>
-        <h2 className="mb-2 text-2xl font-bold">{tx.titel}</h2>
-        <p className="mb-4 text-leise">{tx.leer}</p>
+        <h2 className="mb-2 text-2xl font-bold tracking-tight sm:text-3xl">{tx.titel}</h2>
+        <p className="mb-5 text-leise">{tx.leer}</p>
         <Knopf onClick={beimAnlegen}>{tx.anlegen}</Knopf>
       </Karte>
     );
@@ -48,7 +60,10 @@ export function AnschreibenBereich({ ctx, beimAnlegen }: { ctx: EditorKontext; b
     };
     const r = await postJson<AnschreibenAntwort>("/api/ki/anschreiben", body, { zeitMs: 90000 });
     setLaeuft(false);
-    if (!r.ok) return setFehler(r.fehler);
+    if (!r.ok) {
+      melde.fehler(texte().editor.meldungen.kiFehler, r.fehler.fehler);
+      return setFehler(r.fehler);
+    }
     const n = r.daten.anschreiben ?? r.daten;
     const absaetze = Array.isArray(n.absaetze) ? n.absaetze.filter((x) => typeof x === "string" && x.trim()) : [];
     if (!absaetze.length) return setFehler({ code: "ungueltig", fehler: texte().allgemein.fehlerAllgemein });
@@ -64,7 +79,7 @@ export function AnschreibenBereich({ ctx, beimAnlegen }: { ctx: EditorKontext; b
 
   return (
     <div className="space-y-6">
-      <h2 className="text-2xl font-bold">{tx.titel}</h2>
+      <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">{tx.titel}</h2>
       <Karte>
         <h3 className="mb-4 text-lg font-bold">{tx.empfaenger}</h3>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -73,23 +88,36 @@ export function AnschreibenBereich({ ctx, beimAnlegen }: { ctx: EditorKontext; b
           <Feld label={tx.strasse} value={a.empfaenger.strasse ?? ""} onChange={(e) => setE("strasse", e.target.value)} />
           <Feld label={tx.plzOrt} value={a.empfaenger.plzOrt ?? ""} onChange={(e) => setE("plzOrt", e.target.value)} />
         </div>
-        <h3 className="mb-3 mt-6 text-lg font-bold">{tx.ton}</h3>
-        <div className="flex flex-wrap gap-2">
-          {(["sachlich", "motiviert", "kurz"] as Ton[]).map((ton) => (
-            <button
-              key={ton}
-              onClick={() => setA({ ton })}
-              aria-pressed={a.ton === ton}
-              className={`min-h-11 rounded-xl border px-4 font-semibold ${a.ton === ton ? "border-haupt bg-haupt-hell text-haupt-dunkel" : "border-linie hover:border-haupt"}`}
-            >
-              {tx.toene[ton]}
-            </button>
+        <h3 id="anschreiben-ton" className="mb-3 mt-8 text-lg font-bold">
+          {tx.ton}
+        </h3>
+        <RadioGroup value={a.ton} onValueChange={(ton) => setA({ ton: ton as Ton })} aria-labelledby="anschreiben-ton" className="grid gap-3 sm:grid-cols-3">
+          {TOENE.map(({ ton, symbol: Symbol }) => (
+            <FieldLabel key={ton} htmlFor={`ton-${ton}`}>
+              <Field>
+                <div className="flex items-start justify-between gap-3">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-full border border-border bg-background text-haupt">
+                    <Symbol aria-hidden className="size-5" />
+                  </span>
+                  <RadioGroupItem value={ton} id={`ton-${ton}`} style={{ outline: "none" }} />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <FieldTitle>{tx.toene[ton]}</FieldTitle>
+                  <FieldDescription>{tx.tonBeispiele[ton]}</FieldDescription>
+                </div>
+              </Field>
+            </FieldLabel>
           ))}
-        </div>
+        </RadioGroup>
         <div className="mt-6">
           <Knopf gross onClick={() => void erzeugen()} disabled={laeuft} className="w-full sm:w-auto">
             {laeuft ? tx.laeuft : a.absaetze.length ? tx.neuErzeugen : tx.erzeugen}
           </Knopf>
+          {laeuft && (
+            <div className="mt-4">
+              <DenktNach saetze={texte().editor.denkt.saetze} />
+            </div>
+          )}
           {!projekt.lebenslauf.erfahrung.length && !projekt.lebenslauf.ausbildung.length && <p className="mt-3 text-sm text-leise">{tx.hinweisLebenslauf}</p>}
         </div>
         {fehler && (
@@ -103,6 +131,7 @@ export function AnschreibenBereich({ ctx, beimAnlegen }: { ctx: EditorKontext; b
       </Karte>
 
       <Karte>
+        <h3 className="mb-4 text-lg font-bold">{tx.inhalt}</h3>
         <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_10rem]">
           <Feld label={tx.betreff} value={a.betreff} onChange={(e) => setA({ betreff: e.target.value })} />
           <Feld label={tx.datum} value={a.datum} onChange={(e) => setA({ datum: e.target.value })} />

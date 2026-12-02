@@ -18,8 +18,8 @@ export const PRODUKT = {
   preis3Monate: "[PREIS_3MONATE]",
   /** Preis für ein zusätzliches Fotoset. Vorschlag: 4,99 € */
   preisFotoset: "[PREIS_FOTOSET]",
-  /** Ruhige Hauptfarbe als Hex-Wert, z. B. #1E5F55 */
-  hauptfarbe: "[HAUPTFARBE]",
+  /** Hauptfarbe als Hex-Wert. Grün, von Emre freigegeben. */
+  hauptfarbe: "#15803D",
   /** Support-Adresse für Nutzer */
   supportEmail: "[SUPPORT_EMAIL]",
   /** Firmenname und Anschrift (Impressum, Rechnungen, E-Mails) */
@@ -29,8 +29,20 @@ export const PRODUKT = {
 /** Ersatzwerte, die nur technisch greifen, solange ein Platzhalter noch nicht ersetzt ist
  *  (z. B. braucht CSS eine echte Farbe). Sie ersetzen den Platzhalter nicht inhaltlich. */
 export const TECHNISCHE_ERSATZWERTE = {
-  hauptfarbe: "#1E5F55",
+  hauptfarbe: "#15803D",
+  /** Anzeige im Hero-Schriftzug und in der Unterschrift im Fuß, solange PRODUKT.name ein Platzhalter ist. */
+  name: "Jobklar",
 } as const;
+
+/** Kundenstimmen für die Startseite. Nur echte Stimmen mit Erlaubnis eintragen.
+ *  Solange die Liste leer ist, wird der Abschnitt nicht angezeigt. */
+export interface Stimme {
+  name: string;
+  /** z. B. Beruf oder Ort */
+  zusatz?: string;
+  text: string;
+}
+export const STIMMEN: Stimme[] = [];
 
 export function istPlatzhalter(wert: string): boolean {
   return /^\[[A-Z0-9_]+\]$/.test(wert.trim());
@@ -42,6 +54,11 @@ export function hauptfarbeCss(): string {
   return istPlatzhalter(f) || !/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(f)
     ? TECHNISCHE_ERSATZWERTE.hauptfarbe
     : f;
+}
+
+/** Produktname für große Schriftzüge (Hero, Unterschrift im Fuß). Der Platzhalter selbst bleibt Platzhalter. */
+export function produktnameAnzeige(): string {
+  return istPlatzhalter(PRODUKT.name) ? TECHNISCHE_ERSATZWERTE.name : PRODUKT.name;
 }
 
 /** Ersetzt {{schluessel}} in Texten durch Produktwerte. */

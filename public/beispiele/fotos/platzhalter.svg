@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" role="img" aria-label="Beispielbild folgt">
+  <rect width="600" height="800" fill="#e9e6e0"/>
+  <circle cx="300" cy="300" r="92" fill="#cfcac1"/>
+  <path d="M120 660c0-110 80-190 180-190s180 80 180 190v40H120z" fill="#cfcac1"/>
+  <text x="300" y="752" text-anchor="middle" font-family="Lato, Helvetica, Arial, sans-serif" font-size="30" fill="#5d5a54">Beispielbild folgt</text>
+</svg>

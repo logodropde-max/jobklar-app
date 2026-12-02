@@ -42,6 +42,20 @@ export const recht = {
         ],
       },
       {
+        id: "spracheingabe",
+        titel: "Spracheingabe",
+        text: [
+          "Du kannst im Editor sprechen statt tippen. Die Erkennung übernimmt dein Browser (zum Beispiel Chrome). Er schickt die Aufnahme dafür an seinen eigenen Anbieter, bei Chrome ist das Google. Das passiert nur, wenn du das Mikrofon selbst einschaltest. Wir bekommen nur den erkannten Text, keine Tonaufnahme. [PRÜFEN]",
+        ],
+      },
+      {
+        id: "video",
+        titel: "Video auf der Startseite",
+        text: [
+          "Das Video auf der Startseite liegt auf unserem eigenen Server und wird von dort ausgeliefert. Dabei werden keine Daten an Dritte übertragen. Es gibt keine eingebetteten Videodienste.",
+        ],
+      },
+      {
         id: "fotos",
         titel: "Bewerbungsfotos",
         text: [

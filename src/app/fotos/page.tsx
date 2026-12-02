@@ -9,19 +9,31 @@ export const metadata: Metadata = { title: `Bewerbungsfotos – ${PRODUKT.name}`
 export default function FotoSeite() {
   const tx = texte().fotos;
   return (
-    <div className="mx-auto max-w-4xl px-4 pt-10 sm:pt-16">
-      <h1 className="text-3xl font-bold sm:text-4xl">{tx.titel}</h1>
-      <p className="mt-3 max-w-2xl text-lg text-leise">{tx.unterzeile}</p>
-      <ol className="mt-6 flex flex-wrap gap-2 text-[15px]">
-        {tx.schritte.map((s, i) => (
-          <li key={s} className="rounded-full border border-linie bg-flaeche px-3 py-1">
-            <span className="font-semibold text-haupt">{i + 1}.</span> {s}
-          </li>
-        ))}
-      </ol>
-      <div className="mt-8 space-y-6">
-        <FotoAnleitung />
-        <FotoStudio />
+    <div className="relative isolate">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-80 bg-[radial-gradient(60%_100%_at_50%_0%,var(--haupt-hell),transparent)]"
+      />
+      <div className="mx-auto max-w-4xl px-4 pt-10 pb-20 sm:pt-16">
+        <h1 className="max-w-2xl text-4xl font-bold tracking-tight sm:text-5xl">{tx.titel}</h1>
+        <p className="mt-4 max-w-2xl text-lg text-leise">{tx.unterzeile}</p>
+        <ol className="mt-7 flex flex-wrap gap-x-6 gap-y-3 text-[15px]">
+          {tx.schritte.map((s, i) => (
+            <li key={s} className="flex items-center gap-2.5 font-semibold">
+              <span aria-hidden className="grid size-7 place-items-center rounded-full bg-haupt text-sm text-white">
+                {i + 1}
+              </span>
+              <span>
+                <span className="sr-only">{i + 1}. </span>
+                {s}
+              </span>
+            </li>
+          ))}
+        </ol>
+        <div className="mt-10 space-y-6">
+          <FotoAnleitung />
+          <FotoStudio />
+        </div>
       </div>
     </div>
   );

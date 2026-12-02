@@ -2,11 +2,31 @@ import { NextResponse } from "next/server";
 import { aktuellerNutzer } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { PRODUKT } from "@/config/produkt";
+import { istTestKonto } from "@/lib/testmodus";
+import { aboInfo } from "@/lib/abo";
 
 /** Alle Daten des Nutzers als JSON-Datei (Art. 15 und 20 DSGVO). */
 export async function GET() {
   const nutzer = await aktuellerNutzer();
   if (!nutzer) return NextResponse.json({ fehler: "Bitte melde dich kurz an.", code: "nicht_angemeldet" }, { status: 401 });
+  if (istTestKonto()) {
+    // Testmodus ohne Supabase: Bewerbungen liegen nur im Browser (die Kontoseite legt sie dem Export bei).
+    const test = {
+      exportiert: new Date().toISOString(),
+      dienst: PRODUKT.name,
+      hinweis: "Testmodus: keine echten Daten. Bewerbungen liegen nur in diesem Browser.",
+      konto: { id: nutzer.id, email: nutzer.email, erstellt: nutzer.created_at },
+      bewerbungen: [],
+      abos: [await aboInfo(nutzer.id)],
+      rechnungen: [],
+    };
+    return new NextResponse(JSON.stringify(test, null, 2), {
+      headers: {
+        "Content-Type": "application/json; charset=utf-8",
+        "Content-Disposition": `attachment; filename="meine-daten-${new Date().toISOString().slice(0, 10)}.json"`,
+      },
+    });
+  }
   const sb = supabaseAdmin();
   const id = nutzer.id;
 
