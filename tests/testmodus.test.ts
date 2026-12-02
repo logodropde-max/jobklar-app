@@ -14,6 +14,10 @@ describe("Testmodus: Schalter", () => {
     expect(testmodusAus({ NODE_ENV: "development", VERCEL_ENV: "production", NEXT_PUBLIC_TESTMODUS: "1" })).toBe(false);
     expect(testmodusAus({ NODE_ENV: "production" })).toBe(false);
   });
+  it("Demo-Fassung: nur mit eigenem Schalter auch in Produktion", () => {
+    expect(testmodusAus({ NODE_ENV: "production", VERCEL_ENV: "production", NEXT_PUBLIC_DEMO_TESTMODUS: "1" })).toBe(true);
+    expect(testmodusAus({ NODE_ENV: "production", VERCEL_ENV: "production", NEXT_PUBLIC_DEMO_TESTMODUS: "0" })).toBe(false);
+  });
   it("automatisch an mit npm run dev ohne KI-Schlüssel", () => {
     expect(testmodusAus({ NODE_ENV: "development" })).toBe(true);
     expect(testmodusAus({ NODE_ENV: "development", ANTHROPIC_API_KEY: "sk-test" })).toBe(false);

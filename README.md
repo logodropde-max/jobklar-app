@@ -21,7 +21,8 @@ Fotos liefern Beispielbilder, E-Mails landen nur in der Konsole. Daten liegen nu
 
 Der Testmodus ist automatisch an, wenn `npm run dev` läuft und kein `ANTHROPIC_API_KEY` gesetzt ist. Mit `NEXT_PUBLIC_TESTMODUS=1`
 in `.env.local` lässt er sich auch mit Schlüsseln einschalten. In Produktion (`VERCEL_ENV=production` oder `NODE_ENV=production`)
-ist er nie aktiv. Zentrale Abfrage: `istTestmodus()` in `src/lib/testmodus.ts`.
+ist er nie aktiv. Einzige Ausnahme ist eine Demo-Fassung zum Herumzeigen: Nur dort `NEXT_PUBLIC_DEMO_TESTMODUS=1` setzen,
+nie im echten Live-Projekt. Zentrale Abfrage: `istTestmodus()` in `src/lib/testmodus.ts`.
 
 ---
 
