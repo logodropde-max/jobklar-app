@@ -28,14 +28,28 @@ export function Einblenden({
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     if (el.getBoundingClientRect().top < window.innerHeight * 0.92) return; // schon sichtbar: nichts tun
 
+    // Am Handy ohne Unschärfe: spart Rechenleistung und wirkt ruhiger.
+    const unschaerfe = window.matchMedia("(min-width: 760px)").matches;
     el.style.opacity = "0";
-    el.style.transform = "translateY(18px)";
+    el.style.transform = "translateY(24px)";
+    if (unschaerfe) el.style.filter = "blur(6px)";
     const beobachter = new IntersectionObserver(
       (eintraege) => {
         if (!eintraege.some((e) => e.isIntersecting)) return;
-        el.style.transition = `opacity 600ms ease ${verzoegerung}ms, transform 600ms cubic-bezier(0.22, 1, 0.36, 1) ${verzoegerung}ms`;
+        el.style.transition = `opacity 700ms ease ${verzoegerung}ms, transform 700ms cubic-bezier(0.22, 1, 0.36, 1) ${verzoegerung}ms, filter 700ms ease ${verzoegerung}ms`;
         el.style.opacity = "1";
         el.style.transform = "none";
+        el.style.filter = "none";
+        // Nach dem Einblenden alle Reste entfernen (kein Filter oder Transform bleibt hängen)
+        el.addEventListener(
+          "transitionend",
+          () => {
+            el.style.removeProperty("transition");
+            el.style.removeProperty("transform");
+            el.style.removeProperty("filter");
+          },
+          { once: true },
+        );
         beobachter.disconnect();
       },
       { rootMargin: "0px 0px -8% 0px" },

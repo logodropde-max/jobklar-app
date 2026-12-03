@@ -1,5 +1,6 @@
 import { texte, t } from "@/i18n";
 import { Hinweis } from "@/components/ui/Karte";
+import { Lesebalken } from "@/components/effekte/Lesebalken";
 
 type Abschnitt = { id?: string; titel: string; text: readonly string[] };
 
@@ -8,6 +9,7 @@ export function RechtSeite({ inhalt }: { inhalt: { titel: string; abschnitte: re
   const tx = texte().recht;
   return (
     <article className="mx-auto max-w-3xl px-4 pt-10 sm:pt-16">
+      <Lesebalken />
       <h1 className="text-3xl font-bold">{inhalt.titel}</h1>
       <div className="mt-4"><Hinweis art="warnung">{tx.pruefHinweis}</Hinweis></div>
       <div className="mt-8 space-y-8">

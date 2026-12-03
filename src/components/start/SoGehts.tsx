@@ -22,9 +22,12 @@ export function SoGehts() {
         <p className="mt-4 text-lg text-leise">{tx.text}</p>
       </Einblenden>
 
-      <div className="relative mt-12 sm:mt-16">
+      <div data-schritte className="relative mt-12 sm:mt-16">
         {/* Verbindungslinie zwischen den Nummern (ab Tablet waagerecht) */}
-        <div aria-hidden className="absolute left-[16.667%] right-[16.667%] top-5 hidden h-px bg-linie md:block" />
+        <div aria-hidden className="absolute left-[16.667%] right-[16.667%] top-5 hidden h-px bg-linie md:block">
+          {/* Füllt sich beim Scrollen grün (ScrollEffekte) */}
+          <div data-schritte-voll className="h-full origin-left scale-x-0 bg-haupt" />
+        </div>
 
         <ol className="grid gap-8 md:grid-cols-3 md:gap-6">
           {tx.liste.map((schritt, i) => {
@@ -33,9 +36,14 @@ export function SoGehts() {
             return (
               <Einblenden key={schritt.titel} als="li" verzoegerung={i * 120} className="relative flex flex-col pl-16 md:pl-0">
                 {/* Am Handy läuft die Linie senkrecht an den Nummern entlang */}
-                {i < tx.liste.length - 1 && <span aria-hidden className="absolute -bottom-8 left-5 top-10 w-px bg-linie md:hidden" />}
+                {i < tx.liste.length - 1 && (
+                  <span aria-hidden className="absolute -bottom-8 left-5 top-10 w-px bg-linie md:hidden">
+                    <span data-schritt-voll-senkrecht className="block h-full origin-top scale-y-0 bg-haupt" />
+                  </span>
+                )}
                 <span
                   aria-hidden
+                  data-schritt-nummer
                   className="absolute left-0 top-0 flex size-10 items-center justify-center rounded-full bg-haupt font-bold text-white ring-8 ring-grund md:static md:mx-auto"
                 >
                   {i + 1}

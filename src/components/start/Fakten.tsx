@@ -9,8 +9,10 @@ import { Einblenden } from "@/components/start/Einblenden";
 export function Fakten() {
   const tx = texte().startseite.fakten;
 
+  // Liegt wie eine Karte über dem Einstieg: runde Ecken oben, schiebt sich beim Scrollen darüber.
   return (
-    <section aria-labelledby="fakten-titel" className="mx-auto max-w-6xl px-4 pb-4 pt-20 sm:pb-6 sm:pt-28">
+    <div className="relative z-10 -mt-8 rounded-t-[28px] bg-grund shadow-[0_-24px_48px_-24px_rgba(0,0,0,0.55)] sm:-mt-10 sm:rounded-t-[36px]">
+    <section aria-labelledby="fakten-titel" className="mx-auto max-w-6xl px-4 pb-4 pt-16 sm:pb-6 sm:pt-24">
       <h2 id="fakten-titel" className="sr-only">
         {tx.titel}
       </h2>
@@ -34,5 +36,6 @@ export function Fakten() {
         ))}
       </ul>
     </section>
+    </div>
   );
 }

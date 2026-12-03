@@ -31,6 +31,8 @@
  */
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import Link from "next/link";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { hauptfarbeCss } from "@/config/produkt";
 import { texte, t } from "@/i18n";
@@ -77,6 +79,9 @@ export function VorlagenRad() {
   const klickSperreBis = useRef(0);
   const fokusFolgt = useRef(false);
   const ersterLauf = useRef(true);
+  const raster = useRef<HTMLDivElement>(null);
+  /** Immer die aktuelle zuPlatz-Funktion, damit der Scroll-Effekt keinen alten Stand benutzt. */
+  const zuPlatzAktuell = useRef<(ziel: number) => void>(() => {});
 
   const platz = rest(stellung, PLAETZE);
   const index = platz % ANZAHL;
@@ -126,6 +131,33 @@ export function VorlagenRad() {
     if (weg > PLAETZE / 2) weg -= PLAETZE;
     waehle(stellung + weg, fokus);
   }
+
+  zuPlatzAktuell.current = (ziel) => zuPlatz(ziel);
+
+  // Am großen Bildschirm dreht Scrollen das Rad: Rad und Vorschau bleiben stehen (sticky),
+  // der Scrollweg durch den Bereich wählt nacheinander alle Vorlagen. Klicks und Tasten gehen weiter.
+  // Bei „Bewegung reduzieren“ und unter 1024 px normales Verhalten.
+  useEffect(() => {
+    const el = raster.current;
+    if (!el) return;
+    gsap.registerPlugin(ScrollTrigger);
+    const mm = gsap.matchMedia();
+    mm.add("(min-width: 1024px) and (prefers-reduced-motion: no-preference)", () => {
+      let letzter = 0;
+      ScrollTrigger.create({
+        trigger: el,
+        start: "top 25%",
+        end: "bottom bottom",
+        onUpdate: (st) => {
+          const schritt = Math.min(ANZAHL - 1, Math.floor(st.progress * ANZAHL));
+          if (schritt === letzter) return;
+          letzter = schritt;
+          zuPlatzAktuell.current((START + schritt) % ANZAHL);
+        },
+      });
+    });
+    return () => mm.revert();
+  }, []);
 
   function tasten(e: KeyboardEvent<HTMLDivElement>) {
     if (e.key === "ArrowDown" || e.key === "ArrowRight") {
@@ -222,7 +254,10 @@ export function VorlagenRad() {
           <p className="mt-4 text-lg text-leise">{tx.text}</p>
         </Einblenden>
 
-        <div className="mt-10 grid gap-10 lg:mt-14 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:gap-14">
+        <div
+          ref={raster}
+          className="mt-10 grid gap-10 lg:mt-14 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:gap-14 lg:motion-safe:min-h-[250vh]"
+        >
           {/* Rad (am Handy über der Vorschau) */}
           <div className="min-w-0 self-start lg:sticky lg:top-[calc(var(--band,0px)_+_6rem)]">
             <div
@@ -320,8 +355,8 @@ export function VorlagenRad() {
             </div>
           </div>
 
-          {/* Vorschau der gewählten Vorlage */}
-          <div className="min-w-0">
+          {/* Vorschau der gewählten Vorlage (am großen Bildschirm bleibt sie beim Scrollen stehen) */}
+          <div className="min-w-0 self-start lg:motion-safe:sticky lg:motion-safe:top-[calc(var(--band,0px)_+_6rem)]">
             <div className="flex items-end justify-between gap-4 border-b border-linie pb-4">
               <div className="min-w-0">
                 <h3 className="text-2xl font-bold tracking-tight">{gewaehlt.name}</h3>
@@ -334,7 +369,7 @@ export function VorlagenRad() {
               ref={vorschau}
               role="img"
               aria-label={t(tx.vorschauLabel, { name: gewaehlt.name })}
-              className="mx-auto mt-6 aspect-[794/1123] w-full max-w-[36rem] overflow-hidden rounded-md bg-white shadow-[0_30px_80px_-30px_rgba(0,0,0,0.8)] ring-1 ring-white/10 lg:mx-0"
+              className="mx-auto mt-6 aspect-[794/1123] w-full max-w-[36rem] overflow-hidden lg:motion-safe:max-w-[min(36rem,calc((100svh_-_var(--band,0px)_-_19rem)*0.707))] rounded-md bg-white shadow-[0_30px_80px_-30px_rgba(0,0,0,0.8)] ring-1 ring-white/10 lg:mx-0"
             >
               <LebenslaufVorschau lebenslauf={lebenslauf} />
             </div>

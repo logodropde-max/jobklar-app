@@ -38,7 +38,7 @@ export function Hero() {
   let zeichen = 0;
 
   return (
-    <section className="bereich-dunkel relative isolate flex min-h-[calc(100svh_-_var(--band,0px))] flex-col justify-end overflow-hidden">
+    <section data-hero className="bereich-dunkel relative isolate flex min-h-[calc(100svh_-_var(--band,0px))] flex-col justify-end overflow-hidden">
       <style>{HERO_CSS}</style>
 
       {/* Rückfall: dunkelgrüner Verlauf. Liegt immer unter Standbild und Video. */}
@@ -50,13 +50,18 @@ export function Hero() {
             "radial-gradient(110% 80% at 72% 18%, rgba(21,128,61,0.55), transparent 62%), radial-gradient(80% 60% at 12% 88%, rgba(74,222,128,0.16), transparent 60%), #0b1210",
         }}
       />
-      {/* Standbild als CSS-Hintergrund: sofort sichtbar, kein kaputtes Bild-Symbol, falls die Datei fehlt */}
-      <div aria-hidden className="absolute inset-0 -z-20 bg-cover bg-center" style={{ backgroundImage: `url(${POSTER})` }} />
-      <HeroVideo />
+      {/* Bild-Ebene: Standbild und Video. Beim Scrollen zoomt sie leicht (ScrollEffekte). */}
+      <div aria-hidden data-hero-bild className="absolute inset-0 -z-20 will-change-transform">
+        {/* Standbild als CSS-Hintergrund: sofort sichtbar, kein kaputtes Bild-Symbol, falls die Datei fehlt */}
+        <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${POSTER})` }} />
+        <HeroVideo />
+      </div>
       {/* Verlauf von oben und unten, damit Menü und Schrift lesbar bleiben */}
       <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 bg-linear-to-b from-black/60 via-black/15 to-black/80" />
+      {/* Wird beim Wegscrollen dunkler (ScrollEffekte) */}
+      <div aria-hidden data-hero-dunkel className="pointer-events-none absolute inset-0 -z-10 bg-black opacity-0" />
 
-      <div className="px-4 pb-4 pt-28 sm:px-6 md:px-10">
+      <div data-hero-text className="px-4 pb-14 pt-28 sm:px-6 sm:pb-16 md:px-10">
         <div className="grid grid-cols-12 items-end gap-x-6 gap-y-6">
           <div className="col-span-12 lg:col-span-8">
             <p className="hero-auf mb-3 flex items-center gap-2.5 text-sm font-bold uppercase tracking-[0.14em] text-white/85 sm:mb-4">
@@ -153,7 +158,7 @@ function HeroVideo() {
       preload="metadata"
       poster={POSTER}
       onPlaying={() => setLaeuft(true)}
-      className="absolute inset-0 -z-20 h-full w-full object-cover transition-opacity duration-700"
+      className="absolute inset-0 h-full w-full object-cover transition-opacity duration-700"
       style={{ opacity: laeuft ? 1 : 0 }}
     >
       {/* Die schmale Fassung steht zuerst: Der Browser nimmt die erste passende Quelle. */}
