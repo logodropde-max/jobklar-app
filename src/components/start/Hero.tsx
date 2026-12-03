@@ -12,9 +12,9 @@
  */
 import { useEffect, useState, type CSSProperties } from "react";
 import Link from "next/link";
-import { ArrowRight, Check } from "lucide-react";
+import { ArrowRight, Check, FileText, Files, Mail, type LucideIcon } from "lucide-react";
+import type { Ziel } from "@/lib/types";
 import { texte } from "@/i18n";
-import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 const POSTER = "/hero/hero-poster.webp";
@@ -27,6 +27,13 @@ const HERO_CSS = `
 .hero-auf { animation: hero-auf 0.8s cubic-bezier(0.16, 1, 0.3, 1) both; animation-delay: var(--warten, 0ms); }
 @media (prefers-reduced-motion: reduce) { .hero-auf { animation: none !important; } }
 `;
+
+/** Auswahl direkt im Hero. Die ganze Bewerbung steht vorne und ist grün hervorgehoben. */
+const WAHL: { ziel: Ziel; symbol: LucideIcon }[] = [
+  { ziel: "beides", symbol: Files },
+  { ziel: "lebenslauf", symbol: FileText },
+  { ziel: "anschreiben", symbol: Mail },
+];
 
 function warten(ms: number): CSSProperties {
   return { ["--warten" as string]: `${ms}ms` };
@@ -57,12 +64,34 @@ export function Hero() {
           <p className="hero-auf mt-4 max-w-xl text-lg leading-snug text-white/90 sm:mt-5 sm:text-xl" style={warten(120)}>
             {tx.unterzeile}
           </p>
-          <div className="hero-auf mt-7 flex flex-col items-start gap-3" style={warten(240)}>
-            <Link href="/start" className={cn(buttonVariants({ size: "lg" }), "min-h-16 w-full px-8 text-xl sm:w-auto")}>
-              {tx.knopf}
-              <ArrowRight aria-hidden />
-            </Link>
-            <p className="text-[15px] text-white/80">{tx.klein}</p>
+          {/* Ein Klick startet sofort: /start?ziel=… legt die Bewerbung an und öffnet den Editor */}
+          <div className="hero-auf mt-7" style={warten(240)}>
+            <p id="hero-frage" className="mb-3 text-[15px] font-bold uppercase tracking-[0.12em] text-white/85">
+              {tx.frage}
+            </p>
+            <ul aria-labelledby="hero-frage" className="grid gap-3 sm:grid-cols-3">
+              {WAHL.map(({ ziel, symbol: Symbol }, i) => (
+                <li key={ziel}>
+                  <Link
+                    href={`/start?ziel=${ziel}`}
+                    className={cn(
+                      "group flex h-full min-h-16 items-center gap-3 rounded-lg border px-4 py-3 text-left transition-colors sm:min-h-36 sm:flex-col sm:items-start sm:p-5",
+                      i === 0
+                        ? "border-haupt bg-haupt text-white shadow-sm hover:bg-haupt-dunkel"
+                        : "border-white/25 bg-white/10 text-white backdrop-blur-md hover:border-white/50 hover:bg-white/20",
+                    )}
+                  >
+                    <Symbol aria-hidden className="size-7 shrink-0" />
+                    <span className="min-w-0 flex-1 sm:mt-auto sm:flex-none">
+                      <span className="block text-lg font-bold leading-tight">{tx.wahl[ziel].titel}</span>
+                      <span className="block text-[15px] text-white/80">{tx.wahl[ziel].text}</span>
+                    </span>
+                    <ArrowRight aria-hidden className="size-5 shrink-0 transition-transform group-hover:translate-x-0.5 sm:hidden" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 text-[15px] text-white/80">{tx.klein}</p>
           </div>
           <ul className="hero-auf mt-6 flex flex-wrap gap-x-5 gap-y-1.5 text-[15px] text-white/90" style={warten(360)}>
             {tx.fakten.map((f) => (

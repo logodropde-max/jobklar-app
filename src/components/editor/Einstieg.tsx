@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowRight, FileText, Files, Mail, type LucideIcon } from "lucide-react";
 import type { Projekt, Ziel } from "@/lib/types";
@@ -18,25 +18,47 @@ const ZIELE: { ziel: Ziel; symbol: LucideIcon }[] = [
 
 /**
  * Einstieg mit genau einer Frage: „Was brauchst du?“ Ein Klick auf eine Karte genügt, dann geht es in den Editor.
- * Alles Weitere fragt die KI später im Chat. ?vorlage=<id> (aus dem Raster der Startseite) wird ins Projekt übernommen.
+ * Alles Weitere fragt die KI später im Chat. ?ziel=<ziel> (Auswahl im Hero der Startseite) startet sofort. ?vorlage=<id> (aus dem Raster der Startseite) wird ins Projekt übernommen.
  */
 export function Einstieg() {
   const tx = texte().startseite.einstieg;
   const router = useRouter();
-  const gewuenscht = useSearchParams().get("vorlage");
-  const vorlage = VORLAGEN.find((v) => v.id === gewuenscht);
+  const params = useSearchParams();
+  const vorlage = VORLAGEN.find((v) => v.id === params.get("vorlage"));
+  // ?ziel=… kommt von der Auswahl im Hero der Startseite: ohne vorhandenen Entwurf geht es sofort los
+  const zielWunsch = ZIELE.find((z) => z.ziel === params.get("ziel"))?.ziel;
   const [vorhanden, setVorhanden] = useState<Projekt | null>(null);
+  const [bereit, setBereit] = useState(false);
+  const gestartet = useRef(false);
+
+  const los = useCallback(
+    (ziel: Ziel, ersetzen = false) => {
+      const p = neuesProjekt(ziel);
+      if (vorlage) p.lebenslauf.design = { ...p.lebenslauf.design, vorlage: vorlage.id, schrift: vorlage.schrift };
+      speichereProjekt(p);
+      if (ersetzen) router.replace("/editor");
+      else router.push("/editor");
+    },
+    [router, vorlage],
+  );
 
   useEffect(() => {
+    if (gestartet.current) return;
+    gestartet.current = true;
     const p = ladeProjekt();
-    if (p && (p.lebenslauf.persoenlich.vorname || p.lebenslauf.erfahrung.length || p.lebenslauf.ausbildung.length || p.anschreiben?.absaetze.length)) setVorhanden(p);
-  }, []);
+    const angefangen = !!p && !!(p.lebenslauf.persoenlich.vorname || p.lebenslauf.erfahrung.length || p.lebenslauf.ausbildung.length || p.anschreiben?.absaetze.length);
+    if (angefangen) setVorhanden(p);
+    // Ein angefangener Entwurf wird nie stillschweigend ersetzt: dann erscheint die Frage mit „Weitermachen“
+    if (zielWunsch && !angefangen) los(zielWunsch, true);
+    else setBereit(true);
+  }, [zielWunsch, los]);
 
-  function los(ziel: Ziel) {
-    const p = neuesProjekt(ziel);
-    if (vorlage) p.lebenslauf.design = { ...p.lebenslauf.design, vorlage: vorlage.id, schrift: vorlage.schrift };
-    speichereProjekt(p);
-    router.push("/editor");
+  if (!bereit) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-16 text-leise" role="status">
+        {texte().allgemein.laden}
+      </div>
+    );
   }
 
   return (

@@ -16,10 +16,17 @@ export const startseite = {
   },
   hero: {
     // Zwei Zeilen, jede bleibt zusammen.
-    titel: ["Dein Lebenslauf.", "In 10 Minuten fertig."],
+    titel: ["Deine Bewerbung.", "In 10 Minuten fertig."],
     unterzeile: "Erzähl einfach, was du gemacht hast. Die KI macht daraus Lebenslauf und Anschreiben.",
     knopf: "Lebenslauf erstellen",
-    klein: "Kostenlos starten, ohne Konto",
+    // Auswahl direkt im Hero: ein Klick, und man probiert es sofort aus.
+    frage: "Was möchtest du erstellen?",
+    wahl: {
+      beides: { titel: "Lebenslauf + Anschreiben", text: "Die ganze Bewerbung" },
+      lebenslauf: { titel: "Lebenslauf", text: "Nur der Lebenslauf" },
+      anschreiben: { titel: "Anschreiben", text: "Nur das Anschreiben" },
+    },
+    klein: "Kostenlos ausprobieren, ohne Konto",
     fakten: ["In 10 Minuten fertig", "Anschreiben nach DIN 5008", "Daten in der EU"],
   },
   fakten: {

@@ -2,28 +2,30 @@
  * EINZIGE Stelle für alle Platzhalter.
  * Seite, E-Mails, PDFs und der KI-System-Prompt lesen die Werte von hier.
  *
- * Solange ein Wert noch in eckigen Klammern steht, ist er ein Platzhalter.
- * Zum Ersetzen nur den Text zwischen den Anführungszeichen ändern.
+ * VORLÄUFIG (Stand 03.12.2026): Alle Werte sind provisorisch gefüllt, damit die Seite ohne Lücken aussieht.
+ * Vor dem echten Start prüfen und ersetzen: Name und Domain (Marke noch nicht geprüft), Preise,
+ * Support-Adresse und vor allem Firmenname mit Anschrift (Impressum).
+ * Steht ein Wert wieder in eckigen Klammern, gilt er als Platzhalter.
  */
 export const PRODUKT = {
   /** Name des Produkts. Favorit: Jobklar (Domain und Marke noch nicht geprüft). */
-  name: "[PRODUKTNAME]",
+  name: "Jobklar",
   /** Domain ohne https://, z. B. jobklar.de */
-  domain: "[DOMAIN]",
+  domain: "jobklar.de",
   /** Slogan auf der Startseite. Vorschlag: „Deine Bewerbung in Minuten. Jederzeit kündbar.“ */
-  slogan: "[SLOGAN]",
+  slogan: "Deine Bewerbung in Minuten. Jederzeit kündbar.",
   /** Preis Plan „Monatlich“. Vorschlag: 6,99 € */
-  preisMonat: "[PREIS_MONAT]",
+  preisMonat: "6,99 €",
   /** Preis Plan „3 Monate“ (einmalig, keine Verlängerung). Vorschlag: 14,99 € */
-  preis3Monate: "[PREIS_3MONATE]",
+  preis3Monate: "14,99 €",
   /** Preis für ein zusätzliches Fotoset. Vorschlag: 4,99 € */
-  preisFotoset: "[PREIS_FOTOSET]",
+  preisFotoset: "4,99 €",
   /** Hauptfarbe als Hex-Wert. Grün, von Emre freigegeben. */
   hauptfarbe: "#15803D",
   /** Support-Adresse für Nutzer */
-  supportEmail: "[SUPPORT_EMAIL]",
+  supportEmail: "hallo@jobklar.de",
   /** Firmenname und Anschrift (Impressum, Rechnungen, E-Mails) */
-  firmennameAdresse: "[FIRMENNAME_ADRESSE]",
+  firmennameAdresse: "Jobklar (Anschrift folgt)",
 } as const;
 
 /** Ersatzwerte, die nur technisch greifen, solange ein Platzhalter noch nicht ersetzt ist
