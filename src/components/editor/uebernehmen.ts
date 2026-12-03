@@ -56,6 +56,18 @@ export function datenUebernehmen(l: Lebenslauf, d: AbschnittDaten): Lebenslauf {
   }
 }
 
+/** Ausgelesene Daten eines alten Lebenslaufs übernehmen (ohne Design und ID zu verändern). */
+export function ausgelesenUebernehmen(l: Lebenslauf, d: Partial<Lebenslauf>): Lebenslauf {
+  let n = l;
+  if (d.persoenlich) n = datenUebernehmen(n, { abschnitt: "persoenlich", persoenlich: d.persoenlich });
+  if (d.erfahrung?.length) n = datenUebernehmen(n, { abschnitt: "erfahrung", stationen: d.erfahrung });
+  if (d.ausbildung?.length) n = datenUebernehmen(n, { abschnitt: "ausbildung", stationen: d.ausbildung });
+  if (d.kenntnisse?.length) n = datenUebernehmen(n, { abschnitt: "kenntnisse", kenntnisse: d.kenntnisse });
+  if (d.sprachen?.length) n = datenUebernehmen(n, { abschnitt: "sprachen", sprachen: d.sprachen });
+  if (d.hobbys?.length) n = datenUebernehmen(n, { abschnitt: "hobbys", hobbys: d.hobbys });
+  return n;
+}
+
 /** Ersetzt einen Abschnitt komplett (für den Feinschliff). */
 export function abschnittErsetzen(l: Lebenslauf, d: AbschnittDaten): Lebenslauf {
   const n = { ...l, aktualisiert: new Date().toISOString() };

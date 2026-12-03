@@ -26,14 +26,14 @@ export function lokalerCheck(l: Lebenslauf): CheckPunkt[] {
     !p.email?.trim() && "E-Mail",
     !(p.ort?.trim() || p.plz?.trim()) && "Wohnort",
   ].filter(Boolean) as string[];
-  if (fehlend.length) punkte.push({ art: "fehlt", text: t(tx().kontakt, { felder: fehlend.join(", ") }), vorschlag: tx().kontaktVorschlag, abschnitt: "persoenlich" });
+  if (fehlend.length) punkte.push({ art: "fehlt", text: t(tx().kontakt, { felder: fehlend.join(", ") }), vorschlag: tx().kontaktVorschlag, abschnitt: "persoenlich", feld: "kontakt" });
 
   if (!l.erfahrung.length && !l.ausbildung.length) punkte.push({ art: "fehlt", text: tx().leer, vorschlag: tx().leerVorschlag, abschnitt: "erfahrung" });
 
   for (const s of [...l.erfahrung, ...l.ausbildung]) {
     for (const d of [s.von, s.bis]) {
       if (d && !gueltigesDatum(d)) {
-        punkte.push({ art: "datum", text: t(tx().datum, { station: s.titel || s.organisation, datum: d }), vorschlag: tx().datumVorschlag, abschnitt: l.erfahrung.includes(s) ? "erfahrung" : "ausbildung" });
+        punkte.push({ art: "datum", text: t(tx().datum, { station: s.titel || s.organisation, datum: d }), vorschlag: tx().datumVorschlag, abschnitt: l.erfahrung.includes(s) ? "erfahrung" : "ausbildung", feld: `${l.erfahrung.includes(s) ? "erfahrung" : "ausbildung"}:${s.id}` });
         break;
       }
     }

@@ -18,7 +18,8 @@ function bildPfad(datei: string): string | null {
   return fs.existsSync(path.join(process.cwd(), "public", ORDNER, datei)) ? `/${ORDNER}/${datei}` : null;
 }
 
-export function FotoVergleich() {
+/** `eingebettet`: auf der Seite /fotos, mit weniger Abstand und ohne den Knopf, der dorthin führt. */
+export function FotoVergleich({ eingebettet = false }: { eingebettet?: boolean }) {
   const tx = texte().marketing.fotoVergleich;
   const bilder: FotoBild[] = STILE.map((stil) => ({
     stil,
@@ -27,7 +28,7 @@ export function FotoVergleich() {
   }));
 
   return (
-    <section id="bewerbungsfotos" aria-labelledby="bewerbungsfotos-titel" className="mx-auto max-w-6xl scroll-mt-24 px-4 py-20 sm:py-28">
+    <section id="bewerbungsfotos" aria-labelledby="bewerbungsfotos-titel" className={eingebettet ? "mx-auto max-w-6xl scroll-mt-24 px-4 py-12 sm:py-16" : "mx-auto max-w-6xl scroll-mt-24 px-4 py-20 sm:py-28"}>
       <Einblenden>
         <p className="text-[15px] font-bold uppercase tracking-[0.14em] text-haupt">{tx.kicker}</p>
         <h2 id="bewerbungsfotos-titel" className="mt-3 max-w-3xl text-3xl font-bold tracking-tight sm:text-5xl">
@@ -36,7 +37,7 @@ export function FotoVergleich() {
         <p className="mt-4 max-w-2xl text-lg text-leise">{t(tx.text, { min: GRENZEN.selfiesMin, max: GRENZEN.selfiesMax })}</p>
       </Einblenden>
       <Einblenden className="mt-10 sm:mt-14" verzoegerung={80}>
-        <FotoSchieber bilder={bilder} />
+        <FotoSchieber bilder={bilder} ohneKnopf={eingebettet} />
       </Einblenden>
     </section>
   );

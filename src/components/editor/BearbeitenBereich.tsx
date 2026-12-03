@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, Plus, Trash2, Undo2, X } from "lucide-react";
+import { useEffect, useId, useState, type ReactNode } from "react";
+import { ArrowDown, ArrowUp, ChevronDown, Plus, Trash2, Undo2, X } from "lucide-react";
 import type { AbschnittDaten, AbschnittId, FeinschliffAktion, Kenntnis, KiFehler, KiFeinschliffAnfrage, Lebenslauf, PersoenlicheDaten, Sprache, Station } from "@/lib/types";
 import { neueId } from "@/lib/leer";
 import { texte } from "@/i18n";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Karte, Hinweis } from "@/components/ui/Karte";
@@ -13,6 +14,7 @@ import { melde } from "@/components/ui/toaster";
 import { Auswahl, Feld, Textfeld } from "./Feld";
 import { postJson } from "./api";
 import { abschnittDaten, abschnittErsetzen } from "./uebernehmen";
+import { feldAbschnitt, geaenderteFelder } from "./verlauf";
 import type { EditorKontext } from "./kontext";
 
 const NIVEAUS: NonNullable<Kenntnis["niveau"]>[] = ["Grundkenntnisse", "Gute Kenntnisse", "Sehr gute Kenntnisse", "Expertenwissen"];
@@ -20,57 +22,70 @@ const NIVEAUS: NonNullable<Kenntnis["niveau"]>[] = ["Grundkenntnisse", "Gute Ken
 /** Antwort des Feinschliffs: entweder direkt Daten oder Varianten (die erste wird genommen). */
 type FeinschliffAntwort = { daten?: AbschnittDaten; varianten?: { daten: AbschnittDaten }[] };
 
-export function BearbeitenBereich({ ctx }: { ctx: EditorKontext }) {
+/** DOM-Id eines Felds, zu dem die Vorschau und der Check springen können. */
+const feldId = (feld: string) => `feld-${feld}`;
+
+/**
+ * Alle Felder des Lebenslaufs in aufklappbaren Karten.
+ * `alleOffen`: zum Ausfüllen (Schritt „Erzählen“). Sonst zeigen die Karten erst eine Kurzfassung (Schritt „Prüfen“).
+ * `fokus`: öffnet das Feld, holt es in den Blick und setzt den Fokus hinein.
+ */
+export function BearbeitenBereich({ ctx, alleOffen = false, fokus }: { ctx: EditorKontext; alleOffen?: boolean; fokus?: { feld: string; nr: number } | null }) {
   const tx = texte().editor;
   const f = tx.bearbeiten.felder;
   const { projekt, aendern } = ctx;
   const l = projekt.lebenslauf;
+  const [offen, setOffen] = useState<Partial<Record<AbschnittId | "stelle", boolean>>>(() =>
+    alleOffen ? { persoenlich: true, erfahrung: true, ausbildung: true, kenntnisse: true, sprachen: true, hobbys: true } : {},
+  );
 
   const setL = (fn: (l: Lebenslauf) => Lebenslauf) => aendern((p) => ({ ...p, lebenslauf: { ...fn(p.lebenslauf), aktualisiert: new Date().toISOString() } }));
   const setP = (k: keyof PersoenlicheDaten, v: string) => setL((x) => ({ ...x, persoenlich: { ...x.persoenlich, [k]: v } }));
 
+  // Sprung aus Vorschau oder Check: Karte öffnen, Feld in den Blick holen, Fokus setzen
+  useEffect(() => {
+    if (!fokus) return;
+    const abschnitt = feldAbschnitt(fokus.feld === "kontakt" ? "persoenlich" : fokus.feld);
+    setOffen((o) => ({ ...o, [abschnitt]: true }));
+    const wecker = window.setTimeout(() => {
+      const el = document.getElementById(feldId(fokus.feld)) ?? document.getElementById(feldId(abschnitt));
+      if (!el) return;
+      const ruhig = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      el.scrollIntoView({ block: "center", behavior: ruhig ? "auto" : "smooth" });
+      const ziel = el.matches("input, textarea, select") ? el : (el.querySelector<HTMLElement>("input, textarea, select") ?? el.querySelector<HTMLElement>("button:not([aria-expanded])"));
+      (ziel as HTMLElement | null)?.focus({ preventScroll: true });
+    }, 80);
+    return () => window.clearTimeout(wecker);
+  }, [fokus]);
+
+  const klappe = (id: AbschnittId | "stelle") => ({ id: feldId(id), offen: !!offen[id], onOffen: () => setOffen((o) => ({ ...o, [id]: !o[id] })) });
+  const oder = (s: string) => s.trim() || tx.pruefen.leer;
+  const p = l.persoenlich;
+
   return (
-    <div className="space-y-6">
-      <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">{tx.bearbeiten.titel}</h2>
-
-      <Karte>
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-lg font-bold">{tx.abschnitte.persoenlich}</h3>
-          <Feinschliff ctx={ctx} abschnitt="persoenlich" />
-        </div>
+    <div className="space-y-4">
+      <Klappe {...klappe("persoenlich")} titel={tx.abschnitte.persoenlich} kurz={oder([[p.vorname, p.nachname].filter(Boolean).join(" "), p.berufsbezeichnung, p.ort].filter(Boolean).join(" · "))}>
+        <Feinschliff ctx={ctx} abschnitt="persoenlich" />
         <div className="grid gap-4 sm:grid-cols-2">
-          <Feld label={f.vorname} value={l.persoenlich.vorname} onChange={(e) => setP("vorname", e.target.value)} autoComplete="given-name" />
-          <Feld label={f.nachname} value={l.persoenlich.nachname} onChange={(e) => setP("nachname", e.target.value)} autoComplete="family-name" />
-          <Feld label={f.berufsbezeichnung} value={l.persoenlich.berufsbezeichnung ?? ""} onChange={(e) => setP("berufsbezeichnung", e.target.value)} className="sm:col-span-2" />
-          <Feld label={f.strasse} value={l.persoenlich.strasse ?? ""} onChange={(e) => setP("strasse", e.target.value)} autoComplete="street-address" className="sm:col-span-2" />
-          <Feld label={f.plz} value={l.persoenlich.plz ?? ""} onChange={(e) => setP("plz", e.target.value)} autoComplete="postal-code" inputMode="numeric" />
-          <Feld label={f.ort} value={l.persoenlich.ort ?? ""} onChange={(e) => setP("ort", e.target.value)} autoComplete="address-level2" />
-          <Feld label={f.telefon} value={l.persoenlich.telefon ?? ""} onChange={(e) => setP("telefon", e.target.value)} type="tel" autoComplete="tel" />
-          <Feld label={f.email} value={l.persoenlich.email ?? ""} onChange={(e) => setP("email", e.target.value)} type="email" autoComplete="email" />
-          <Feld label={f.geburtsdatum} value={l.persoenlich.geburtsdatum ?? ""} onChange={(e) => setP("geburtsdatum", e.target.value)} placeholder="TT.MM.JJJJ" />
-          <Feld label={f.linkedin} value={l.persoenlich.linkedin ?? ""} onChange={(e) => setP("linkedin", e.target.value)} />
-          <Textfeld label={f.kurzprofil} value={l.persoenlich.kurzprofil ?? ""} onChange={(e) => setP("kurzprofil", e.target.value)} rows={4} className="sm:col-span-2" />
+          <Feld label={f.vorname} value={p.vorname} onChange={(e) => setP("vorname", e.target.value)} autoComplete="given-name" />
+          <Feld label={f.nachname} value={p.nachname} onChange={(e) => setP("nachname", e.target.value)} autoComplete="family-name" />
+          <Feld label={f.berufsbezeichnung} value={p.berufsbezeichnung ?? ""} onChange={(e) => setP("berufsbezeichnung", e.target.value)} className="sm:col-span-2" />
+          <Feld id={feldId("kontakt")} label={f.strasse} value={p.strasse ?? ""} onChange={(e) => setP("strasse", e.target.value)} autoComplete="street-address" className="sm:col-span-2" />
+          <Feld label={f.plz} value={p.plz ?? ""} onChange={(e) => setP("plz", e.target.value)} autoComplete="postal-code" inputMode="numeric" />
+          <Feld label={f.ort} value={p.ort ?? ""} onChange={(e) => setP("ort", e.target.value)} autoComplete="address-level2" />
+          <Feld label={f.telefon} value={p.telefon ?? ""} onChange={(e) => setP("telefon", e.target.value)} type="tel" autoComplete="tel" />
+          <Feld label={f.email} value={p.email ?? ""} onChange={(e) => setP("email", e.target.value)} type="email" autoComplete="email" />
+          <Feld label={f.geburtsdatum} value={p.geburtsdatum ?? ""} onChange={(e) => setP("geburtsdatum", e.target.value)} placeholder="TT.MM.JJJJ" />
+          <Feld label={f.linkedin} value={p.linkedin ?? ""} onChange={(e) => setP("linkedin", e.target.value)} />
+          <Textfeld id={feldId("profil")} label={f.kurzprofil} value={p.kurzprofil ?? ""} onChange={(e) => setP("kurzprofil", e.target.value)} rows={4} className="sm:col-span-2" />
         </div>
-      </Karte>
+      </Klappe>
 
-      <StationenKarte
-        ctx={ctx}
-        abschnitt="erfahrung"
-        liste={l.erfahrung}
-        setzen={(liste) => setL((x) => ({ ...x, erfahrung: liste }))}
-      />
-      <StationenKarte
-        ctx={ctx}
-        abschnitt="ausbildung"
-        liste={l.ausbildung}
-        setzen={(liste) => setL((x) => ({ ...x, ausbildung: liste }))}
-      />
+      <StationenKarte ctx={ctx} klappe={klappe("erfahrung")} kurz={oder(l.erfahrung.map((s) => s.titel).filter(Boolean).join(" · ")) } abschnitt="erfahrung" liste={l.erfahrung} setzen={(liste) => setL((x) => ({ ...x, erfahrung: liste }))} />
+      <StationenKarte ctx={ctx} klappe={klappe("ausbildung")} kurz={oder(l.ausbildung.map((s) => s.titel).filter(Boolean).join(" · "))} abschnitt="ausbildung" liste={l.ausbildung} setzen={(liste) => setL((x) => ({ ...x, ausbildung: liste }))} />
 
-      <Karte>
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-lg font-bold">{tx.abschnitte.kenntnisse}</h3>
-          <Feinschliff ctx={ctx} abschnitt="kenntnisse" />
-        </div>
+      <Klappe {...klappe("kenntnisse")} titel={tx.abschnitte.kenntnisse} kurz={oder(l.kenntnisse.map((k) => k.name).filter(Boolean).join(", "))}>
+        <Feinschliff ctx={ctx} abschnitt="kenntnisse" />
         <Liste
           eintraege={l.kenntnisse}
           setzen={(k) => setL((x) => ({ ...x, kenntnisse: k }))}
@@ -87,10 +102,9 @@ export function BearbeitenBereich({ ctx }: { ctx: EditorKontext }) {
             </div>
           )}
         />
-      </Karte>
+      </Klappe>
 
-      <Karte>
-        <h3 className="mb-4 text-lg font-bold">{tx.abschnitte.sprachen}</h3>
+      <Klappe {...klappe("sprachen")} titel={tx.abschnitte.sprachen} kurz={oder(l.sprachen.map((s) => s.name).filter(Boolean).join(", "))}>
         <Liste
           eintraege={l.sprachen}
           setzen={(s) => setL((x) => ({ ...x, sprachen: s }))}
@@ -102,15 +116,13 @@ export function BearbeitenBereich({ ctx }: { ctx: EditorKontext }) {
             </div>
           )}
         />
-      </Karte>
+      </Klappe>
 
-      <Karte>
-        <h3 className="mb-4 text-lg font-bold">{tx.abschnitte.hobbys}</h3>
+      <Klappe {...klappe("hobbys")} titel={tx.abschnitte.hobbys} kurz={oder(l.hobbys.join(", "))}>
         <HobbyFeld label={f.hobbys} wert={l.hobbys} setzen={(h) => setL((x) => ({ ...x, hobbys: h }))} />
-      </Karte>
+      </Klappe>
 
-      <Karte>
-        <h3 className="mb-3 text-lg font-bold">{tx.bearbeiten.stelleTitel}</h3>
+      <Klappe {...klappe("stelle")} titel={tx.bearbeiten.stelleTitel} kurz={oder((projekt.stellenanzeige?.text ?? "").slice(0, 60))}>
         <Textfeld
           label={tx.bearbeiten.stellePlatzhalter}
           rows={5}
@@ -119,21 +131,47 @@ export function BearbeitenBereich({ ctx }: { ctx: EditorKontext }) {
             aendern((p) => ({ ...p, stellenanzeige: e.target.value.trim() ? { quelle: p.stellenanzeige?.quelle ?? "text", url: p.stellenanzeige?.url, text: e.target.value } : undefined }))
           }
         />
-      </Karte>
+      </Klappe>
     </div>
+  );
+}
+
+/** Karte mit Überschrift zum Auf- und Zuklappen. Zugeklappt zeigt sie eine Kurzfassung des Inhalts. */
+function Klappe({ id, titel, kurz, offen, onOffen, children }: { id: string; titel: string; kurz: string; offen: boolean; onOffen: () => void; children: ReactNode }) {
+  const inhaltId = useId();
+  return (
+    <Karte id={id} className="scroll-mt-40">
+      <h3>
+        <button type="button" aria-expanded={offen} aria-controls={inhaltId} onClick={onOffen} className="-my-1 flex min-h-11 w-full items-center justify-between gap-3 rounded-md text-left">
+          <span className="min-w-0">
+            <span className="block text-lg font-bold">{titel}</span>
+            {!offen && <span className="block truncate text-[15px] font-normal text-leise">{kurz}</span>}
+          </span>
+          <ChevronDown aria-hidden className={cn("size-5 shrink-0 text-leise transition-transform", offen && "rotate-180")} />
+        </button>
+      </h3>
+      {offen && (
+        <div id={inhaltId} className="mt-4 space-y-4">
+          {children}
+        </div>
+      )}
+    </Karte>
   );
 }
 
 function HobbyFeld({ label, wert, setzen }: { label: string; wert: string[]; setzen: (h: string[]) => void }) {
   // Eigener Text-Zustand, damit Kommas beim Tippen nicht verschwinden
+  const teile = (s: string) => s.split(",").map((h) => h.trim()).filter(Boolean);
   const [text, setText] = useState(wert.join(", "));
+  // Kam die Änderung von außen (KI, Rückgängig), gilt der neue Stand
+  const anzeige = teile(text).join("|") === wert.join("|") ? text : wert.join(", ");
   return (
     <Feld
       label={label}
-      value={text}
+      value={anzeige}
       onChange={(e) => {
         setText(e.target.value);
-        setzen(e.target.value.split(",").map((h) => h.trim()).filter(Boolean));
+        setzen(teile(e.target.value));
       }}
     />
   );
@@ -176,7 +214,21 @@ function Liste<T extends { id: string }>({
   );
 }
 
-function StationenKarte({ ctx, abschnitt, liste, setzen }: { ctx: EditorKontext; abschnitt: "erfahrung" | "ausbildung"; liste: Station[]; setzen: (l: Station[]) => void }) {
+function StationenKarte({
+  ctx,
+  klappe,
+  kurz,
+  abschnitt,
+  liste,
+  setzen,
+}: {
+  ctx: EditorKontext;
+  klappe: { id: string; offen: boolean; onOffen: () => void };
+  kurz: string;
+  abschnitt: "erfahrung" | "ausbildung";
+  liste: Station[];
+  setzen: (l: Station[]) => void;
+}) {
   const tx = texte().editor;
   const f = tx.bearbeiten.felder;
   const aend = (i: number, s: Station) => setzen(liste.map((x, j) => (j === i ? s : x)));
@@ -188,14 +240,11 @@ function StationenKarte({ ctx, abschnitt, liste, setzen }: { ctx: EditorKontext;
     setzen(n);
   };
   return (
-    <Karte>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-lg font-bold">{tx.abschnitte[abschnitt]}</h3>
-        <Feinschliff ctx={ctx} abschnitt={abschnitt} />
-      </div>
+    <Klappe {...klappe} titel={tx.abschnitte[abschnitt]} kurz={kurz}>
+      <Feinschliff ctx={ctx} abschnitt={abschnitt} />
       <div className="space-y-5">
         {liste.map((s, i) => (
-          <Card key={s.id} className="p-4 shadow-none">
+          <Card key={s.id} id={feldId(`${abschnitt}:${s.id}`)} className="scroll-mt-40 p-4 shadow-none">
             <div className="grid gap-3 sm:grid-cols-2">
               <Feld label={f.titel} value={s.titel} onChange={(e) => aend(i, { ...s, titel: e.target.value })} className="sm:col-span-2" />
               <Feld label={f.organisation} value={s.organisation} onChange={(e) => aend(i, { ...s, organisation: e.target.value })} />
@@ -231,7 +280,7 @@ function StationenKarte({ ctx, abschnitt, liste, setzen }: { ctx: EditorKontext;
           {tx.bearbeiten.stationNeu}
         </Button>
       </div>
-    </Karte>
+    </Klappe>
   );
 }
 
@@ -274,7 +323,10 @@ function Feinschliff({ ctx, abschnitt }: { ctx: EditorKontext; abschnitt: Abschn
       return;
     }
     setVorher(alt);
-    ctx.aendern((p) => ({ ...p, lebenslauf: abschnittErsetzen(p.lebenslauf, neu) }));
+    const stand = ctx.aktuell().lebenslauf;
+    const ergebnis = abschnittErsetzen(stand, neu);
+    ctx.aendern((p) => ({ ...p, lebenslauf: ergebnis }));
+    ctx.aufleuchten(geaenderteFelder(stand, ergebnis));
     setInfo(tx.fertig);
   }
 

@@ -108,13 +108,28 @@ export interface Projekt {
   lebenslauf: Lebenslauf;
   anschreiben?: Anschreiben;
   chat: Partial<Record<AbschnittId, ChatNachricht[]>>;
+  /** Schnappschüsse vor KI-Änderungen, für „Rückgängig“ (höchstens die letzten 20). */
+  verlauf?: Schnappschuss[];
   aktualisiert: string;
+}
+
+/** Stand eines Abschnitts vor und nach einer KI-Änderung. */
+export interface Schnappschuss {
+  id: string;
+  zeit: string;
+  abschnitt: AbschnittId;
+  vorher: AbschnittDaten;
+  nachher: AbschnittDaten;
 }
 
 export interface ChatNachricht {
   rolle: "nutzer" | "ki";
   text: string;
   varianten?: Variante[];
+  /** Nummer der Variante, die gerade im Lebenslauf steht */
+  gewaehlt?: number;
+  /** Schnappschuss, mit dem sich diese KI-Änderung zurücknehmen lässt */
+  schnappschussId?: string;
   zeit: string;
 }
 
@@ -168,6 +183,8 @@ export interface CheckPunkt {
   text: string;
   vorschlag: string;
   abschnitt?: AbschnittId;
+  /** Genaues Feld im Editor, z. B. "erfahrung:<id>" (nur lokal, für den Sprung zum Feld) */
+  feld?: string;
 }
 
 export interface KiCheckAntwort {

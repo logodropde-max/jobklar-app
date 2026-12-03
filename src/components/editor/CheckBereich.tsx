@@ -1,11 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check } from "lucide-react";
+import { Check, ChevronRight } from "lucide-react";
 import type { CheckPunkt, KiCheckAntwort, KiFehler } from "@/lib/types";
 import { texte } from "@/i18n";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Karte, Hinweis } from "@/components/ui/Karte";
 import { DenktNach } from "@/components/ui/denkt-nach";
 import { melde } from "@/components/ui/toaster";
@@ -14,7 +13,8 @@ import { lokalerCheck } from "./check";
 import { ohneFoto } from "./uebernehmen";
 import type { EditorKontext } from "./kontext";
 
-export function CheckBereich({ ctx, zuAbschnitt }: { ctx: EditorKontext; zuAbschnitt: () => void }) {
+/** Abschluss-Check: gefundene Lücken und Fehler als klickbare Liste. Ein Klick springt zum passenden Feld. */
+export function CheckBereich({ ctx }: { ctx: EditorKontext }) {
   const tx = texte().editor.check;
   const lokal = useMemo(() => lokalerCheck(ctx.projekt.lebenslauf), [ctx.projekt.lebenslauf]);
   const [ki, setKi] = useState<KiCheckAntwort | null>(null);
@@ -37,58 +37,69 @@ export function CheckBereich({ ctx, zuAbschnitt }: { ctx: EditorKontext; zuAbsch
     setKi({ punkte: Array.isArray(r.daten.punkte) ? r.daten.punkte : [], allesGut: !!r.daten.allesGut });
   }
 
+  const punkte = [...lokal, ...(ki?.punkte ?? [])];
+
   return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">{tx.titel}</h2>
-        <p className="mt-1 text-leise">{tx.text}</p>
-      </div>
-      <Karte>
-        <h3 className="mb-3 text-lg font-bold">{tx.schnell}</h3>
-        <PunktListe punkte={lokal} zuAbschnitt={zuAbschnitt} leer={tx.allesGut} />
-      </Karte>
-      <Karte>
-        <h3 className="mb-3 text-lg font-bold">{tx.ki}</h3>
-        {ki && <PunktListe punkte={ki.punkte} zuAbschnitt={zuAbschnitt} leer={tx.allesGut} />}
-        <div className={ki ? "mt-4 flex flex-wrap items-center gap-4" : "flex flex-wrap items-center gap-4"}>
-          <Button variant={ki ? "outline" : "default"} onClick={() => void pruefen()} disabled={laeuft}>
-            {laeuft ? tx.laeuft : tx.starten}
+    <Karte>
+      {punkte.length > 0 ? (
+        <>
+          <p className="mb-3 text-[15px] text-leise">{tx.text}</p>
+          <ul className="divide-y divide-linie overflow-hidden rounded-md border border-linie">
+            {punkte.map((p, i) => (
+              <li key={i}>
+                <Punkt punkt={p} onKlick={(feld) => ctx.zumFeld(feld)} />
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <Hinweis>
+          <span className="flex items-start gap-2">
+            <Check aria-hidden className="mt-0.5 size-5 shrink-0" strokeWidth={2.5} />
+            {tx.allesGut}
+          </span>
+        </Hinweis>
+      )}
+
+      <div className="mt-5 border-t border-linie pt-4">
+        <p className="mb-3 text-[15px] text-leise">{tx.ki}</p>
+        <div className="flex flex-wrap items-center gap-4">
+          <Button variant="outline" onClick={() => void pruefen()} disabled={laeuft}>
+            {laeuft ? tx.laeuft : ki ? tx.nochmal : tx.starten}
           </Button>
           {laeuft && <DenktNach saetze={texte().editor.denkt.saetze} />}
         </div>
-        {fehler && <div className="mt-3"><Hinweis art={fehler.code === "limit" ? "warnung" : "fehler"}>{fehler.fehler}</Hinweis></div>}
-      </Karte>
-    </div>
+        {fehler && (
+          <div className="mt-3">
+            <Hinweis art={fehler.code === "limit" ? "warnung" : "fehler"}>{fehler.fehler}</Hinweis>
+          </div>
+        )}
+      </div>
+    </Karte>
   );
 }
 
-function PunktListe({ punkte, zuAbschnitt, leer }: { punkte: CheckPunkt[]; zuAbschnitt: () => void; leer: string }) {
+function Punkt({ punkt, onKlick }: { punkt: CheckPunkt; onKlick: (feld: string) => void }) {
   const tx = texte().editor.check;
-  if (!punkte.length) {
-    return (
-      <Hinweis>
-        <span className="flex items-start gap-2">
-          <Check aria-hidden className="mt-0.5 size-5 shrink-0" strokeWidth={2.5} />
-          {leer}
+  const feld = punkt.feld ?? punkt.abschnitt;
+  const inhalt = (
+    <>
+      <span className="min-w-0 flex-1">
+        <span className="block font-bold">{punkt.text}</span>
+        <span className="mt-0.5 block text-[15px] text-leise">{punkt.vorschlag}</span>
+      </span>
+      {feld && (
+        <span className="flex shrink-0 items-center gap-0.5 text-[15px] font-semibold text-haupt">
+          <span className="hidden sm:inline">{tx.zumFeld}</span>
+          <ChevronRight aria-hidden className="size-5" />
         </span>
-      </Hinweis>
-    );
-  }
+      )}
+    </>
+  );
+  if (!feld) return <div className="flex min-h-14 items-center gap-3 bg-flaeche px-4 py-3">{inhalt}</div>;
   return (
-    <ul className="space-y-3">
-      {punkte.map((p, i) => (
-        <li key={i}>
-          <Card className="p-4 shadow-none">
-            <p className="font-bold">{p.text}</p>
-            <p className="mt-1 text-[15px] text-leise">{p.vorschlag}</p>
-            {p.abschnitt && (
-              <Button variant="link" size="sm" onClick={zuAbschnitt} className="mt-1 px-0">
-                {tx.zumAbschnitt}
-              </Button>
-            )}
-          </Card>
-        </li>
-      ))}
-    </ul>
+    <button type="button" onClick={() => onKlick(feld)} className="flex min-h-14 w-full items-center gap-3 bg-flaeche px-4 py-3 text-left transition-colors hover:bg-haupt-hell">
+      {inhalt}
+    </button>
   );
 }

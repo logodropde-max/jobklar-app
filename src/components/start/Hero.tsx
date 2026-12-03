@@ -1,22 +1,29 @@
 "use client";
 
 /**
- * Einstieg der Startseite: großer Schriftzug über einem ruhigen Video.
- * Vorlage: 21st.dev „Prisma Hero“, angepasst (deutsche Texte, lokales Video mit Standbild
- * und grünem Verlauf als Rückfall, Einblenden per CSS statt framer-motion, damit der Text
- * auch ohne JavaScript sichtbar ist; die kleine Navigation der Vorlage entfällt).
+ * Einstieg der Startseite: Vollbild-Video (ein Mensch sitzt mit Laptop in einer Landschaft), darüber
+ * eine Überschrift, ein Satz und ein großer Knopf.
+ * Vorlage: 21st.dev „Prisma Hero“, angepasst (deutsche Texte, lokales Video mit Standbild, ruhige Abdunklung
+ * unten, Einblenden per CSS statt framer-motion, damit der Text auch ohne JavaScript sichtbar ist).
+ *
+ * ÜBERGANGSLÖSUNG: Das Video stammt aus der Vorlage und wird durch ein eigenes Video ersetzt.
+ * Dafür nur die drei Dateien in public/hero/ austauschen, die Namen bleiben gleich:
+ * hero-1080.mp4 (PC), hero-720.mp4 (Handy, kleiner) und hero-poster.webp (Standbild).
  */
 import { useEffect, useState, type CSSProperties } from "react";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
-import { produktnameAnzeige } from "@/config/produkt";
+import { ArrowRight, Check } from "lucide-react";
 import { texte } from "@/i18n";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 const POSTER = "/hero/hero-poster.webp";
+const VIDEO_PC = "/hero/hero-1080.mp4";
+const VIDEO_HANDY = "/hero/hero-720.mp4";
 
 // Einblenden von unten. Läuft als CSS-Animation, also auch ohne JavaScript.
 const HERO_CSS = `
-@keyframes hero-auf { from { opacity: 0; transform: translateY(0.28em); } to { opacity: 1; transform: none; } }
+@keyframes hero-auf { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 .hero-auf { animation: hero-auf 0.8s cubic-bezier(0.16, 1, 0.3, 1) both; animation-delay: var(--warten, 0ms); }
 @media (prefers-reduced-motion: reduce) { .hero-auf { animation: none !important; } }
 `;
@@ -27,80 +34,44 @@ function warten(ms: number): CSSProperties {
 
 export function Hero() {
   const tx = texte().startseite.hero;
-  const name = produktnameAnzeige();
-  const woerter = name.split(/\s+/).filter(Boolean);
-  // Schriftgröße so, dass das längste Wort in die Breite passt (Lato fett: rund 0,54 em je Zeichen).
-  const laengstes = Math.max(4, ...woerter.map((w) => w.length));
-  const groesse: CSSProperties = {
-    ["--hero-schmal" as string]: `${(86 / (laengstes * 0.54)).toFixed(1)}vw`,
-    ["--hero-breit" as string]: `min(${(58 / (laengstes * 0.54)).toFixed(1)}vw, 21rem)`,
-  };
-  let zeichen = 0;
 
   return (
     <section className="bereich-dunkel relative isolate flex min-h-[calc(100svh_-_var(--band,0px))] flex-col justify-end overflow-hidden">
       <style>{HERO_CSS}</style>
 
-      {/* Rückfall: dunkelgrüner Verlauf. Liegt immer unter Standbild und Video. */}
-      <div
-        aria-hidden
-        className="absolute inset-0 -z-30"
-        style={{
-          background:
-            "radial-gradient(110% 80% at 72% 18%, rgba(21,128,61,0.55), transparent 62%), radial-gradient(80% 60% at 12% 88%, rgba(74,222,128,0.16), transparent 60%), #0b1210",
-        }}
-      />
       {/* Standbild als CSS-Hintergrund: sofort sichtbar, kein kaputtes Bild-Symbol, falls die Datei fehlt */}
       <div aria-hidden className="absolute inset-0 -z-20 bg-cover bg-center" style={{ backgroundImage: `url(${POSTER})` }} />
       <HeroVideo />
-      {/* Verlauf von oben und unten, damit Menü und Schrift lesbar bleiben */}
-      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 bg-linear-to-b from-black/60 via-black/15 to-black/80" />
+      {/* Dezente Abdunklung: oben für das Menü, unten für den Text */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 bg-linear-to-b from-black/45 via-black/5 via-40% to-black/80" />
 
-      <div className="px-4 pb-4 pt-28 sm:px-6 md:px-10">
-        <div className="grid grid-cols-12 items-end gap-x-6 gap-y-6">
-          <div className="col-span-12 lg:col-span-8">
-            <p className="hero-auf mb-3 flex items-center gap-2.5 text-sm font-bold uppercase tracking-[0.14em] text-white/85 sm:mb-4">
-              <span aria-hidden className="size-2 rounded-full bg-akzent-hell" />
-              {tx.kicker}
-            </p>
-            <h1
-              style={groesse}
-              className="text-[length:var(--hero-schmal)] font-bold leading-[0.86] tracking-[-0.055em] text-[#ecf5ef] lg:text-[length:var(--hero-breit)]"
-            >
-              <span className="sr-only">
-                {name}: {tx.h1Zusatz}
+      <div className="mx-auto w-full max-w-6xl px-4 pb-10 pt-28 sm:pb-16">
+        <div className="max-w-3xl">
+          <h1 className="hero-auf text-balance text-[2.6rem] font-bold leading-[1.05] tracking-tight text-white sm:text-6xl lg:text-7xl">
+            {tx.titel.map((zeile) => (
+              <span key={zeile} className="block">
+                {zeile}
               </span>
-              <span aria-hidden className="flex flex-wrap gap-x-[0.22em]">
-                {woerter.map((wort, w) => (
-                  <span key={w} className="inline-block whitespace-nowrap pb-[0.08em]">
-                    {Array.from(wort).map((buchstabe, b) => (
-                      <span key={b} className="hero-auf inline-block" style={warten(120 + zeichen++ * 60)}>
-                        {buchstabe}
-                      </span>
-                    ))}
-                  </span>
-                ))}
-              </span>
-            </h1>
+            ))}
+          </h1>
+          <p className="hero-auf mt-4 max-w-xl text-lg leading-snug text-white/90 sm:mt-5 sm:text-xl" style={warten(120)}>
+            {tx.unterzeile}
+          </p>
+          <div className="hero-auf mt-7 flex flex-col items-start gap-3" style={warten(240)}>
+            <Link href="/start" className={cn(buttonVariants({ size: "lg" }), "min-h-16 w-full px-8 text-xl sm:w-auto")}>
+              {tx.knopf}
+              <ArrowRight aria-hidden />
+            </Link>
+            <p className="text-[15px] text-white/80">{tx.klein}</p>
           </div>
-
-          <div className="col-span-12 flex flex-col gap-5 pb-6 sm:max-w-md lg:col-span-4 lg:max-w-none lg:pb-10">
-            <p className="hero-auf text-lg leading-snug text-white/90" style={warten(550)}>
-              {tx.unterzeile}
-            </p>
-            <div className="hero-auf flex flex-col items-start gap-3" style={warten(700)}>
-              <Link
-                href="/start"
-                className="group inline-flex min-h-14 items-center gap-3 rounded-full bg-white py-1.5 pl-6 pr-1.5 text-lg font-bold text-[#0b1210] shadow-sm transition-colors hover:bg-white/90"
-              >
-                {tx.knopf}
-                <span className="flex size-11 items-center justify-center rounded-full bg-haupt text-white transition-transform duration-300 group-hover:translate-x-0.5">
-                  <ArrowRight aria-hidden className="size-5" />
-                </span>
-              </Link>
-              <p className="text-[15px] text-white/75">{tx.klein}</p>
-            </div>
-          </div>
+          <ul className="hero-auf mt-6 flex flex-wrap gap-x-5 gap-y-1.5 text-[15px] text-white/90" style={warten(360)}>
+            {tx.fakten.map((f) => (
+              <li key={f} className="flex items-center gap-1.5">
+                <Check aria-hidden className="size-4 text-akzent-hell" strokeWidth={3} />
+                {f}
+              </li>
+            ))}
+          </ul>
         </div>
       </div>
     </section>
@@ -109,7 +80,7 @@ export function Hero() {
 
 /**
  * Das Video wird erst eingehängt, wenn die Seite geladen ist (blockiert den ersten Bildaufbau nicht).
- * Bei „Bewegung reduzieren“, im Datensparmodus oder wenn die Dateien fehlen, bleibt das Standbild.
+ * Bei „Bewegung reduzieren“, im Datensparmodus oder wenn das Video nicht lädt, bleibt das Standbild.
  */
 function HeroVideo() {
   const [einhaengen, setEinhaengen] = useState(false);
@@ -153,14 +124,14 @@ function HeroVideo() {
       preload="metadata"
       poster={POSTER}
       onPlaying={() => setLaeuft(true)}
+      onError={() => setEinhaengen(false)}
       className="absolute inset-0 -z-20 h-full w-full object-cover transition-opacity duration-700"
       style={{ opacity: laeuft ? 1 : 0 }}
     >
       {/* Die schmale Fassung steht zuerst: Der Browser nimmt die erste passende Quelle. */}
-      <source src="/hero/hero-720.mp4" media="(max-width: 768px)" type="video/mp4" />
-      <source src="/hero/hero.webm" type="video/webm" />
-      {/* Fehlt auch die letzte Quelle, wird das Video wieder entfernt und das Standbild bleibt. */}
-      <source src="/hero/hero-1080.mp4" type="video/mp4" onError={() => setEinhaengen(false)} />
+      <source src={VIDEO_HANDY} media="(max-width: 768px)" type="video/mp4" />
+      {/* Lädt auch die letzte Quelle nicht, wird das Video wieder entfernt und das Standbild bleibt. */}
+      <source src={VIDEO_PC} type="video/mp4" onError={() => setEinhaengen(false)} />
     </video>
   );
 }

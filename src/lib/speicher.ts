@@ -42,6 +42,7 @@ export function normalisiereProjekt(roh: unknown): Projekt | null {
     },
     anschreiben: p.anschreiben ? { ...p.anschreiben, absaetze: Array.isArray(p.anschreiben.absaetze) ? p.anschreiben.absaetze : [] } : undefined,
     chat: p.chat && typeof p.chat === "object" ? p.chat : {},
+    verlauf: Array.isArray(p.verlauf) ? p.verlauf.filter((s) => s && typeof s.id === "string" && s.vorher && s.nachher).slice(-20) : [],
     aktualisiert: typeof p.aktualisiert === "string" ? p.aktualisiert : new Date().toISOString(),
   };
 }

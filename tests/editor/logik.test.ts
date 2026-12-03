@@ -3,6 +3,7 @@ import { BEISPIEL_LEBENSLAUF } from "@/vorlagen/beispiel";
 import { leererLebenslauf, neuesProjekt } from "@/lib/leer";
 import { datenUebernehmen, abschnittErsetzen, abschnittDaten } from "@/components/editor/uebernehmen";
 import { lokalerCheck, geschaetzteSeiten } from "@/components/editor/check";
+import { VERLAUF_MAX, geaenderteFelder, kiRueckgaengig, kiUebernehmen } from "@/components/editor/verlauf";
 import { ladeProjekt, normalisiereProjekt, speichereProjekt, SPEICHER_SCHLUESSEL } from "@/lib/speicher";
 
 class Ablage {
@@ -86,5 +87,64 @@ describe("Lokaler Speicher", () => {
     a.setItem = function (k: string, v: string) { if (v.includes("base64")) throw new Error("voll"); this.daten.set(k, v); };
     expect(speichereProjekt(p, a)).toBe(false);
     expect(ladeProjekt(a)?.id).toBe(p.id);
+  });
+});
+
+describe("KI-Änderungen: Schnappschuss, Austauschen, Rückgängig", () => {
+  const station = (titel: string) => ({ abschnitt: "erfahrung" as const, stationen: [{ id: "", titel, organisation: "Bäckerei Kern", von: "01/2020", bis: "12/2021", punkte: ["Verkauf"] }] });
+
+  it("übernimmt, merkt sich den Stand davor und meldet die geänderten Stellen", () => {
+    const p = neuesProjekt("lebenslauf");
+    const erg = kiUebernehmen(p, station("Verkäufer"))!;
+    expect(erg.projekt.lebenslauf.erfahrung).toHaveLength(1);
+    expect(erg.projekt.verlauf).toHaveLength(1);
+    expect(erg.felder).toEqual([`erfahrung:${erg.projekt.lebenslauf.erfahrung[0].id}`]);
+  });
+  it("ohne verwertbare Daten passiert nichts", () => {
+    const p = neuesProjekt("lebenslauf");
+    expect(kiUebernehmen(p, { abschnitt: "erfahrung", stationen: [] })).toBeNull();
+    expect(kiUebernehmen(p, { abschnitt: "persoenlich", persoenlich: { vorname: " " } })).toBeNull();
+  });
+  it("andere Variante tauscht die erste aus, statt sie zu verdoppeln", () => {
+    const eins = kiUebernehmen(neuesProjekt("lebenslauf"), station("Verkäufer"))!;
+    const zwei = kiUebernehmen(eins.projekt, station("Fachverkäufer im Lebensmittelhandwerk"), eins.schnappschuss)!;
+    expect(zwei.projekt.lebenslauf.erfahrung.map((s) => s.titel)).toEqual(["Fachverkäufer im Lebensmittelhandwerk"]);
+    expect(zwei.projekt.verlauf).toHaveLength(1);
+  });
+  it("Rückgängig nimmt nur die KI-Änderung zurück und lässt andere Abschnitte in Ruhe", () => {
+    const erg = kiUebernehmen(neuesProjekt("lebenslauf"), station("Verkäufer"))!;
+    const spaeter = { ...erg.projekt, lebenslauf: { ...erg.projekt.lebenslauf, hobbys: ["Laufen"], persoenlich: { vorname: "Ali", nachname: "Kaya", fotoUrl: "data:x" } } };
+    const zurueck = kiRueckgaengig(spaeter, erg.schnappschuss.id)!;
+    expect(zurueck.projekt.lebenslauf.erfahrung).toEqual([]);
+    expect(zurueck.projekt.lebenslauf.hobbys).toEqual(["Laufen"]);
+    expect(zurueck.projekt.lebenslauf.persoenlich.fotoUrl).toBe("data:x");
+    expect(zurueck.projekt.verlauf).toEqual([]);
+  });
+  it("Rückgängig geht nicht mehr, wenn die Stelle danach von Hand geändert wurde", () => {
+    const erg = kiUebernehmen(neuesProjekt("lebenslauf"), station("Verkäufer"))!;
+    const l = erg.projekt.lebenslauf;
+    const geaendert = { ...erg.projekt, lebenslauf: { ...l, erfahrung: [{ ...l.erfahrung[0], titel: "Verkäufer und Kassierer" }] } };
+    expect(kiRueckgaengig(geaendert, erg.schnappschuss.id)).toBeNull();
+  });
+  it("Persönliche Daten: Rückgängig entfernt auch Felder, die die KI neu gesetzt hat", () => {
+    const erg = kiUebernehmen(neuesProjekt("beides"), { abschnitt: "persoenlich", persoenlich: { vorname: "Ali", nachname: "Kaya", telefon: "0170 1" } })!;
+    expect(erg.felder).toEqual(["persoenlich"]);
+    const zurueck = kiRueckgaengig(erg.projekt, erg.schnappschuss.id)!;
+    expect(zurueck.projekt.lebenslauf.persoenlich.telefon).toBeUndefined();
+    expect(zurueck.projekt.lebenslauf.persoenlich.vorname).toBe("");
+  });
+  it("behält höchstens 20 Schnappschüsse und übersteht Speichern und Laden", () => {
+    let p = neuesProjekt("lebenslauf");
+    for (let i = 0; i < 25; i++) p = kiUebernehmen(p, { abschnitt: "hobbys", hobbys: [`Hobby ${i}`] })!.projekt;
+    expect(p.verlauf).toHaveLength(VERLAUF_MAX);
+    const a = new Ablage();
+    speichereProjekt(p, a);
+    expect(ladeProjekt(a)?.verlauf).toHaveLength(VERLAUF_MAX);
+  });
+  it("erkennt geänderte Stellen für das Aufleuchten", () => {
+    const l = BEISPIEL_LEBENSLAUF;
+    expect(geaenderteFelder(l, l)).toEqual([]);
+    expect(geaenderteFelder(l, { ...l, persoenlich: { ...l.persoenlich, kurzprofil: "Neu" } })).toEqual(["profil"]);
+    expect(geaenderteFelder(l, { ...l, sprachen: [] })).toEqual(["sprachen"]);
   });
 });

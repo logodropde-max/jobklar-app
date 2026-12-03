@@ -10,21 +10,17 @@ export const startseite = {
     punkte: {
       soGehts: "So geht's",
       vorlagen: "Vorlagen",
-      fotos: "Bewerbungsfotos",
       preise: "Preise",
-      fragen: "Fragen",
-      anmelden: "Anmelden",
     },
+    knopf: "Lebenslauf erstellen",
   },
   hero: {
-    kicker: "Lebenslauf und Anschreiben",
-    // Die Überschrift ist der Slogan aus der Konfiguration.
-    unterzeile: "Erzähl einfach, was du gemacht hast. Wir machen den Rest. Ohne starre Formulare und ohne Abo-Falle.",
-    knopf: "Kostenlos starten",
-    klein: "Ohne Konto loslegen. Ein Konto brauchst du erst beim Speichern.",
-    beispielZeigen: "Beispiel ansehen",
-    // Ergänzt den Schriftzug in der Hauptüberschrift (nur für Vorlesegeräte und Suchmaschinen).
-    h1Zusatz: "Lebenslauf und Anschreiben in wenigen Minuten",
+    // Zwei Zeilen, jede bleibt zusammen.
+    titel: ["Dein Lebenslauf.", "In 10 Minuten fertig."],
+    unterzeile: "Erzähl einfach, was du gemacht hast. Die KI macht daraus Lebenslauf und Anschreiben.",
+    knopf: "Lebenslauf erstellen",
+    klein: "Kostenlos starten, ohne Konto",
+    fakten: ["In 10 Minuten fertig", "Anschreiben nach DIN 5008", "Daten in der EU"],
   },
   fakten: {
     titel: "Auf einen Blick",
@@ -39,19 +35,13 @@ export const startseite = {
     text: "Ein Lebenslauf aus der Vorlage „Modern“. Sechs Vorlagen im deutschen Format stehen dir zur Wahl.",
   },
   schritte: {
-    titel: "In drei Schritten fertig",
     kicker: "So geht's",
-    text: "Du brauchst kein Formular und keine Vorlage aus dem Netz. Du erzählst, wir bringen es in Form.",
-    // Kurze Vorteile je Schritt, gleiche Reihenfolge wie die Liste darunter.
-    vorteile: [
-      ["Tippen oder einsprechen", "Rückfragen statt Formulare", "Nichts wird erfunden"],
-      ["Zwei bis drei Varianten pro Abschnitt", "Alles bleibt änderbar", "Abschluss-Check findet Lücken"],
-      ["Sechs Vorlagen im deutschen Format", "Live-Vorschau vor dem Download", "Anschreiben nach DIN 5008"],
-    ],
+    titel: "In drei Schritten fertig",
+    // Je Schritt ein kurzer Satz und ein Zusatz (Spracheingabe, Abschluss-Check, Anschreiben).
     liste: [
-      { titel: "Erzählen", text: "Schreib oder sprich locker, was du gemacht hast. Die KI fragt nach, wenn etwas fehlt." },
-      { titel: "Auswählen", text: "Du bekommst zwei bis drei gute Formulierungen und nimmst die, die zu dir passt." },
-      { titel: "Herunterladen", text: "Vorlage wählen, Vorschau ansehen, sauberes PDF herunterladen. Fertig." },
+      { titel: "Erzählen", text: "Schreib locker, was du gemacht hast. Die KI fragt nach, wenn etwas fehlt.", zusatz: "Geht auch per Spracheingabe" },
+      { titel: "Vorlage wählen", text: "Such dir eine von sechs Vorlagen aus. Du siehst sofort, wie es aussieht.", zusatz: "Der Abschluss-Check findet Lücken" },
+      { titel: "Herunterladen", text: "Lad deinen Lebenslauf als sauberes PDF herunter. Fertig.", zusatz: "Auf Wunsch mit Anschreiben" },
     ],
   },
   funktionen: {
@@ -79,6 +69,14 @@ export const startseite = {
     ansage: "Vorlage {name}, {nr} von {anzahl}",
     vorschauLabel: "Beispiel-Lebenslauf in der Vorlage {name}",
   },
+  /** Abschnitt „Vorlagen“: einfaches Raster. Ein Klick startet mit dieser Vorlage. */
+  vorlagen: {
+    kicker: "Vorlagen",
+    titel: "Such dir eine Vorlage aus",
+    text: "Ein Klick, und du startest mit dieser Vorlage. Wechseln kannst du später jederzeit.",
+    waehlen: "Mit dieser Vorlage starten",
+    label: "Vorlage {name}: {beschreibung} Mit dieser Vorlage starten.",
+  },
   vorteile: {
     titel: "Warum das einfacher ist",
     liste: [
@@ -88,23 +86,20 @@ export const startseite = {
       { titel: "Bewerbungsfotos", text: "Aus ein paar Selfies werden natürliche Bewerbungsfotos. Du bleibst erkennbar." },
     ],
   },
+  /** Eine einzige Preiskarte. Fragen zu Abo und Kündigung stehen in den häufigen Fragen. */
   preise: {
-    titel: "Klare Preise",
-    text: "Erstellen und Vorschau sind kostenlos. Für den PDF-Download brauchst du ein Abo.",
-    monat: {
-      name: "Monatlich",
+    titel: "Ein Preis. Ohne Haken.",
+    text: "Erstellen und Vorschau sind kostenlos. Du zahlst erst, wenn du dein PDF herunterlädst.",
+    karte: {
+      name: "Alles drin",
       preis: "{{preisMonat}}",
-      einheit: "pro Monat",
-      punkte: ["Monatlich kündbar", "Kündigung mit zwei Klicks", "Erinnerung 3 Tage vor jeder Verlängerung", "1 Fotoset pro Monat"],
+      einheit: "pro Monat, monatlich kündbar",
+      punkte: ["Lebenslauf und Anschreiben als PDF", "Alle 6 Vorlagen, Farben und Schriften", "KI-Hilfe und Abschluss-Check", "1 Set Bewerbungsfotos pro Monat"],
+      knopf: "Lebenslauf erstellen",
+      klein: "Kostenlos starten, ohne Konto",
+      alternative: "Oder {{preis3Monate}} einmalig für 3 Monate.",
+      details: "Alle Preise ansehen",
     },
-    drei: {
-      name: "3 Monate",
-      preis: "{{preis3Monate}}",
-      einheit: "einmalig für 3 Monate",
-      punkte: ["Keine automatische Verlängerung", "Nichts zu kündigen", "1 Fotoset pro Monat"],
-    },
-    hinweis: "Keine versteckte Testphase. Keine Abrechnung alle vier Wochen.",
-    knopf: "Alle Details zu den Preisen",
   },
   faq: {
     titel: "Häufige Fragen",
@@ -144,32 +139,20 @@ export const startseite = {
     text: "Fang einfach an. Es dauert nur ein paar Minuten.",
   },
   einstieg: {
-    titel: "Was möchtest du erstellen?",
+    titel: "Was brauchst du?",
+    text: "Tippe auf eine Karte. Dann geht es direkt los.",
     ziele: {
       lebenslauf: { titel: "Lebenslauf", text: "Nur den Lebenslauf" },
       anschreiben: { titel: "Anschreiben", text: "Nur das Anschreiben" },
       beides: { titel: "Beides", text: "Lebenslauf und Anschreiben" },
     },
-    stelleTitel: "Hast du eine Stellenanzeige?",
-    stelleText: "Optional. Dann passen wir Formulierungen und Anschreiben an die Stelle an.",
-    stelleLink: "Link",
-    stelleTextTab: "Text einfügen",
-    stelleLinkPlatzhalter: "https://…",
-    stelleTextPlatzhalter: "Kopier hier den Text der Stellenanzeige hinein.",
-    stelleLaden: "Anzeige laden",
-    stelleGeladen: "Anzeige geladen. Du kannst den Text noch anpassen.",
-    stelleFehler: "Die Seite ließ sich nicht lesen. Kopier den Text der Anzeige bitte einfach hinein.",
-    uploadTitel: "Hast du schon einen Lebenslauf?",
-    uploadText: "Optional. Lade ihn als PDF oder Foto hoch. Wir lesen ihn aus und füllen alles vor.",
-    uploadKnopf: "Datei auswählen",
     uploadLaeuft: "Wird gelesen …",
-    uploadOk: "Fertig. Deine Angaben sind übernommen. Im nächsten Schritt kannst du alles prüfen.",
-    uploadUnlesbar: "Wir konnten die Datei leider nicht lesen. Kein Problem: Erzähl im nächsten Schritt einfach, was du gemacht hast.",
+    uploadOk: "Fertig. Deine Angaben sind übernommen. Schau kurz drüber.",
+    uploadUnlesbar: "Wir konnten die Datei leider nicht lesen. Kein Problem: Erzähl einfach, was du gemacht hast.",
     uploadZuGross: "Die Datei ist zu groß. Bitte nimm eine Datei bis {mb} MB.",
     uploadTyp: "Bitte lade eine PDF-Datei oder ein Foto (JPG oder PNG) hoch.",
-    weiter: "Los geht's",
     weitermachen: "Du hast schon angefangen.",
     weitermachenKnopf: "Weitermachen",
-    neuHinweis: "Wenn du neu startest, ersetzt das deinen bisherigen Entwurf auf diesem Gerät.",
+    neuHinweis: "Eine Karte startet neu und ersetzt deinen bisherigen Entwurf auf diesem Gerät.",
   },
 } as const;

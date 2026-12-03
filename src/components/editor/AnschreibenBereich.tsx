@@ -12,7 +12,8 @@ import { DenktNach } from "@/components/ui/denkt-nach";
 import { melde } from "@/components/ui/toaster";
 import { Feld, Textfeld } from "./Feld";
 import { postJson } from "./api";
-import { ohneFoto } from "./uebernehmen";
+import { abschnittAusgefuellt, ohneFoto } from "./uebernehmen";
+import { KiChat } from "./ErzaehlenBereich";
 import type { EditorKontext } from "./kontext";
 
 /** Die drei Töne der Logik (Typ `Ton`), je mit Symbol. Namen und Beispielsätze kommen aus den Texten. */
@@ -25,7 +26,7 @@ const TOENE: { ton: Ton; symbol: LucideIcon }[] = [
 /** Antwort von /api/ki/anschreiben: entweder { anschreiben: {...} } oder direkt die Felder. */
 type AnschreibenAntwort = Partial<Anschreiben> & { anschreiben?: Partial<Anschreiben> };
 
-export function AnschreibenBereich({ ctx, beimAnlegen }: { ctx: EditorKontext; beimAnlegen: () => void }) {
+export function AnschreibenBereich({ ctx, beimAnlegen, onUeberspringen }: { ctx: EditorKontext; beimAnlegen: () => void; onUeberspringen: () => void }) {
   const tx = texte().editor.anschreiben;
   const { projekt, aendern } = ctx;
   const a = projekt.anschreiben;
@@ -79,7 +80,25 @@ export function AnschreibenBereich({ ctx, beimAnlegen }: { ctx: EditorKontext; b
 
   return (
     <div className="space-y-6">
-      <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">{tx.titel}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">{tx.titel}</h2>
+        <p className="flex items-center gap-1 text-[15px] text-leise">
+          {tx.ueberspringenHinweis}
+          <button type="button" onClick={onUeberspringen} className="inline-flex min-h-11 items-center rounded-full px-2 text-base font-bold text-haupt underline underline-offset-4 hover:no-underline">
+            {tx.ueberspringen}
+          </button>
+        </p>
+      </div>
+
+      {/* Nur Anschreiben gewünscht: Name und Adresse für den Briefkopf fragt die KI gleich hier ab */}
+      {projekt.ziel === "anschreiben" && (!abschnittAusgefuellt(projekt.lebenslauf, "persoenlich") || (projekt.chat.persoenlich?.length ?? 0) > 0) && (
+        <Karte>
+          <h3 className="text-lg font-bold">{tx.zuDir}</h3>
+          <p className="mb-4 mt-1 text-[15px] text-leise">{tx.zuDirText}</p>
+          <KiChat ctx={ctx} nurAbschnitt="persoenlich" />
+        </Karte>
+      )}
+
       <Karte>
         <h3 className="mb-4 text-lg font-bold">{tx.empfaenger}</h3>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -131,7 +150,8 @@ export function AnschreibenBereich({ ctx, beimAnlegen }: { ctx: EditorKontext; b
       </Karte>
 
       <Karte>
-        <h3 className="mb-4 text-lg font-bold">{tx.inhalt}</h3>
+        <h3 className="text-lg font-bold">{tx.inhalt}</h3>
+        <p className="mb-4 mt-1 text-[15px] text-leise">{tx.selbst}</p>
         <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_10rem]">
           <Feld label={tx.betreff} value={a.betreff} onChange={(e) => setA({ betreff: e.target.value })} />
           <Feld label={tx.datum} value={a.datum} onChange={(e) => setA({ datum: e.target.value })} />

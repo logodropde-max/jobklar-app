@@ -28,12 +28,21 @@ export const marketing = {
   },
   fragen: {
     titel: "Häufige Fragen",
-    text: "Sechs kurze Antworten zu Kündigung, Konto, Format, Daten, Selfies und Preis.",
+    text: "Kurze Antworten zu Preis, Abo, Kündigung, Konto und deinen Daten.",
     liste: [
       {
         frage: "Kann ich jederzeit kündigen?",
         antwort:
           "Ja. Im Konto auf „Abo kündigen“ tippen und bestätigen. Das sind zwei Klicks. Bis zum Ende des bezahlten Zeitraums kannst du weiter herunterladen. Der 3-Monats-Plan endet von selbst.",
+      },
+      {
+        frage: "Verlängert sich das Abo von selbst?",
+        antwort:
+          "Der Monatsplan verlängert sich um einen Monat, bis du kündigst. Drei Tage vorher erinnern wir dich per E-Mail. Der 3-Monats-Plan endet von selbst.",
+      },
+      {
+        frage: "Was passiert, wenn mein Abo endet?",
+        antwort: "Deine Daten bleiben erhalten. Nur der Download ist gesperrt, bis du wieder ein Abo hast.",
       },
       {
         frage: "Brauche ich ein Konto?",
@@ -62,7 +71,7 @@ export const marketing = {
   abschluss: {
     titel: "Bereit für deine Bewerbung?",
     text: "Fang einfach an. Es dauert nur ein paar Minuten.",
-    knopf: "Jetzt Lebenslauf erstellen",
+    knopf: "Lebenslauf erstellen",
   },
   fuss: {
     titel: "Viel Erfolg mit deiner Bewerbung",

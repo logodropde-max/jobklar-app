@@ -1,53 +1,49 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
-import { ArrowRight, Eye, PencilLine } from "lucide-react";
-import type { Projekt } from "@/lib/types";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { ArrowLeft, ArrowRight, Check, CloudOff, Maximize2 } from "lucide-react";
+import type { VorlageId } from "@/lib/types";
 import { texte, t } from "@/i18n";
 import { leeresAnschreiben } from "@/lib/leer";
 import { cn } from "@/lib/utils";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Stepper, StepperIndicator, StepperItem, StepperNav, StepperSeparator, StepperTitle, StepperTrigger } from "@/components/ui/stepper";
 import { melde } from "@/components/ui/toaster";
-import { LebenslaufVorschau } from "@/vorlagen/html/LebenslaufVorschau";
+import { VORLAGEN } from "@/vorlagen/vorlagen";
+import { LebenslaufVorschau, type VorschauKlick } from "@/vorlagen/html/LebenslaufVorschau";
 import { AnschreibenVorschau } from "@/vorlagen/html/AnschreibenVorschau";
-import { useProjekt } from "./useProjekt";
-import { ErzaehlenBereich } from "./ErzaehlenBereich";
-import { BearbeitenBereich } from "./BearbeitenBereich";
-import { DesignBereich } from "./DesignBereich";
+import { useProjekt, type SpeicherStand } from "./useProjekt";
+import { ErzaehlenBereich, type ErzaehlModus } from "./ErzaehlenBereich";
+import { FELD_AUSSEHEN, PruefenBereich } from "./PruefenBereich";
 import { AnschreibenBereich } from "./AnschreibenBereich";
-import { CheckBereich } from "./CheckBereich";
 import { DownloadBereich } from "./DownloadBereich";
+import { AufleuchtRahmen, type AufleuchtSignal } from "./Aufleuchten";
 import { abschnittAusgefuellt } from "./uebernehmen";
 import type { EditorKontext } from "./kontext";
 
-type BereichId = "erzaehlen" | "bearbeiten" | "design" | "anschreiben" | "check" | "download";
-type SchrittId = "erzaehlen" | "feinschliff" | "anschreiben" | "fertig";
+type SchrittId = "erzaehlen" | "pruefen" | "anschreiben" | "fertig";
+type VorschauArt = "lebenslauf" | "anschreiben";
 
-/** Vier Schritte im Fortschritt. Jeder fasst einen oder zwei der sechs Bereiche zusammen. */
-const SCHRITTE: { id: SchrittId; bereiche: BereichId[] }[] = [
-  { id: "erzaehlen", bereiche: ["erzaehlen"] },
-  { id: "feinschliff", bereiche: ["bearbeiten", "design"] },
-  { id: "anschreiben", bereiche: ["anschreiben"] },
-  { id: "fertig", bereiche: ["check", "download"] },
-];
+/** Ein Weg von vorne nach hinten, ohne Unter-Reiter. */
+const SCHRITTE: SchrittId[] = ["erzaehlen", "pruefen", "anschreiben", "fertig"];
 
-const besuchtSchluessel = (projektId: string) => `bewerbung.editor.feinschliff.${projektId}`;
+/** Was sich der Browser je Bewerbung merkt (reine Anzeige, nicht Teil des Projekts): So geht es beim nächsten Besuch an derselben Stelle weiter. */
+interface Ansicht {
+  schritt?: SchrittId;
+  modus?: ErzaehlModus;
+  pruefenBesucht?: boolean;
+  anschreibenUebersprungen?: boolean;
+}
+const ansichtSchluessel = (projektId: string) => `bewerbung.editor.ansicht.${projektId}`;
 
-/**
- * Welche Schritte sind erledigt? Kommt aus den Daten:
- * Erzählen, wenn „Über dich“ und Erfahrung oder Ausbildung ausgefüllt sind. Feinschliff, sobald er einmal besucht wurde.
- * Anschreiben, wenn Absätze da sind oder nur ein Lebenslauf gewünscht ist. „Fertig“ ist der letzte Schritt und wird nie abgehakt.
- */
-function erledigteSchritte(p: Projekt, feinschliffBesucht: boolean): Record<SchrittId, boolean> {
-  const l = p.lebenslauf;
-  return {
-    erzaehlen: abschnittAusgefuellt(l, "persoenlich") && (abschnittAusgefuellt(l, "erfahrung") || abschnittAusgefuellt(l, "ausbildung")),
-    feinschliff: feinschliffBesucht,
-    anschreiben: (p.anschreiben?.absaetze.length ?? 0) > 0 || p.ziel === "lebenslauf",
-    fertig: false,
-  };
+function ladeAnsicht(projektId: string): Ansicht {
+  try {
+    const a = JSON.parse(window.localStorage.getItem(ansichtSchluessel(projektId)) ?? "{}") as Ansicht;
+    return a && typeof a === "object" ? { ...a, schritt: SCHRITTE.includes(a.schritt as SchrittId) ? a.schritt : undefined } : {};
+  } catch {
+    return {};
+  }
 }
 
 /** Holt ein fertiges Bewerbungsfoto und liefert es als Data-URL (signierte URLs laufen ab). */
@@ -69,52 +65,84 @@ async function fotoAlsDatenUrl(fotoId: string): Promise<string | null> {
   }
 }
 
-export function Editor({ kontoId, fotoId }: { kontoId?: string | null; fotoId?: string | null }) {
+export function Editor({ kontoId, fotoId, vorlage }: { kontoId?: string | null; fotoId?: string | null; vorlage?: string | null }) {
   const tx = texte().editor;
-  const { projekt, aendern, nutzer, hatAbo, stand, jetztSpeichern } = useProjekt(kontoId);
-  const [bereich, setBereich] = useState<BereichId | null>(null);
-  const [vorschauArt, setVorschauArt] = useState<"lebenslauf" | "anschreiben">("lebenslauf");
-  const [handyVorschau, setHandyVorschau] = useState(false);
-  const [feinschliffBesucht, setFeinschliffBesucht] = useState(false);
-  const [speichert, setSpeichert] = useState(false);
+  const { projekt, aendern, aktuell, nutzer, hatAbo, stand } = useProjekt(kontoId);
+  const [ansicht, setAnsicht] = useState<Ansicht | null>(null);
+  const [vorschauArt, setVorschauArt] = useState<VorschauArt>("lebenslauf");
+  const [gross, setGross] = useState(false);
+  const [hinweis, setHinweis] = useState<string | null>(null);
+  const [signal, setSignal] = useState<AufleuchtSignal>({ felder: [], nr: 0 });
+  const [fokus, setFokus] = useState<{ feld: string; nr: number } | null>(null);
   const fotoUebernommen = useRef(false);
+  const vorlageUebernommen = useRef(false);
   const bereit = !!projekt;
   const projektId = projekt?.id;
 
-  const aktiv: BereichId = bereich ?? (projekt?.ziel === "anschreiben" ? "anschreiben" : "erzaehlen");
-  const aktivIndex = SCHRITTE.findIndex((s) => s.bereiche.includes(aktiv));
-  const schritt = SCHRITTE[aktivIndex];
+  // Ansicht je Bewerbung laden und bei jeder Änderung merken
+  useEffect(() => {
+    if (projektId) setAnsicht(ladeAnsicht(projektId));
+  }, [projektId]);
+  const merke = useCallback(
+    (n: Partial<Ansicht>) => {
+      if (!projektId) return;
+      setAnsicht((a) => {
+        const neu = { ...(a ?? {}), ...n };
+        try {
+          window.localStorage.setItem(ansichtSchluessel(projektId), JSON.stringify(neu));
+        } catch {
+          /* ohne Speicher gilt die Ansicht nur für diese Sitzung */
+        }
+        return neu;
+      });
+    },
+    [projektId],
+  );
 
+  const aufleuchten = useCallback((felder: string[]) => {
+    if (felder.length) setSignal((s) => ({ felder, nr: s.nr + 1 }));
+  }, []);
+
+  /** Klick in Vorschau oder Check: zu „Prüfen“ springen und genau dieses Feld öffnen. */
+  const zumFeld = useCallback(
+    (feld: string) => {
+      setFokus((f) => ({ feld, nr: (f?.nr ?? 0) + 1 }));
+      setGross(false);
+      setHinweis(null);
+      setVorschauArt("lebenslauf");
+      merke({ schritt: "pruefen", pruefenBesucht: true });
+    },
+    [merke],
+  );
+
+  // Fertiges Bewerbungsfoto aus /fotos übernehmen
   useEffect(() => {
     if (!fotoId || !bereit || fotoUebernommen.current) return;
     fotoUebernommen.current = true;
     void fotoAlsDatenUrl(fotoId).then((url) => {
       if (!url) return;
       aendern((p) => ({ ...p, lebenslauf: { ...p.lebenslauf, persoenlich: { ...p.lebenslauf.persoenlich, fotoUrl: url } } }));
-      setBereich("design");
+      zumFeld(FELD_AUSSEHEN);
     });
-  }, [fotoId, bereit, aendern]);
+  }, [fotoId, bereit, aendern, zumFeld]);
 
-  // „Feinschliff besucht“ merkt sich der Browser je Bewerbung (reine Anzeige, nicht Teil des Projekts)
+  // Vorlage aus dem Raster der Startseite (?vorlage=…): einmal setzen, danach im Schritt „Prüfen“ änderbar
   useEffect(() => {
-    if (!projektId) return;
-    try {
-      setFeinschliffBesucht(window.localStorage.getItem(besuchtSchluessel(projektId)) === "1");
-    } catch {
-      /* ohne Speicher gilt der Besuch nur für diese Sitzung */
-    }
-  }, [projektId]);
-  useEffect(() => {
-    if (!projektId || schritt.id !== "feinschliff") return;
-    setFeinschliffBesucht(true);
-    try {
-      window.localStorage.setItem(besuchtSchluessel(projektId), "1");
-    } catch {
-      /* siehe oben */
-    }
-  }, [projektId, schritt.id]);
+    if (!vorlage || !bereit || vorlageUebernommen.current) return;
+    vorlageUebernommen.current = true;
+    const v = VORLAGEN.find((x) => x.id === (vorlage as VorlageId));
+    if (v) aendern((p) => ({ ...p, lebenslauf: { ...p.lebenslauf, design: { ...p.lebenslauf.design, vorlage: v.id, schrift: v.schrift } } }));
+    const url = new URL(window.location.href);
+    url.searchParams.delete("vorlage");
+    window.history.replaceState(null, "", url);
+  }, [vorlage, bereit, aendern]);
 
-  if (!projekt) {
+  const klick: VorschauKlick = useMemo(
+    () => ({ onFeld: zumFeld, label: (bereich) => t(tx.vorschau.bearbeiten, { bereich }), persoenlich: tx.vorschau.persoenlich }),
+    [zumFeld, tx],
+  );
+
+  if (!projekt || !ansicht) {
     return (
       <div className="mx-auto max-w-7xl px-4 py-16 text-leise" role="status">
         {texte().allgemein.laden}
@@ -122,70 +150,122 @@ export function Editor({ kontoId, fotoId }: { kontoId?: string | null; fotoId?: 
     );
   }
 
-  const ctx: EditorKontext = { projekt, aendern, nutzer, hatAbo };
-  const erledigt = erledigteSchritte(projekt, feinschliffBesucht);
+  const ctx: EditorKontext = { projekt, aendern, aktuell, aufleuchten, zumFeld, nutzer, hatAbo };
+  const l = projekt.lebenslauf;
+  const nurAnschreiben = projekt.ziel === "anschreiben";
+  /** Nur Lebenslauf gewünscht und kein Anschreiben angelegt: Der Schritt wird übersprungen. */
+  const anschreibenNichtNoetig = projekt.ziel === "lebenslauf" && !projekt.anschreiben;
 
-  /** Zurück geht immer. Vor geht, wenn der Schritt davor erledigt ist. Wer nur ein Anschreiben will, darf direkt dorthin. */
-  const erreichbar = (i: number) =>
-    i <= aktivIndex || erledigt[SCHRITTE[i - 1].id] || (SCHRITTE[i].id === "anschreiben" && projekt.ziel === "anschreiben");
+  const aktiv: SchrittId = ansicht.schritt ?? (nurAnschreiben ? "anschreiben" : "erzaehlen");
+  const aktivIndex = SCHRITTE.indexOf(aktiv);
 
-  function geheZu(b: BereichId) {
-    setBereich(b);
-    setHandyVorschau(false);
-    if (b === "anschreiben") setVorschauArt("anschreiben");
-    else if (b !== "download" && b !== "check") setVorschauArt("lebenslauf");
-  }
-  function geheZuSchritt(i: number) {
-    if (i === aktivIndex) return;
-    geheZu(SCHRITTE[i].bereiche[0]);
+  /** Was fehlt in einem Schritt noch? null = erledigt. Kommt aus den Daten. */
+  const fehlt = (s: SchrittId): string | null => {
+    switch (s) {
+      case "erzaehlen":
+        if (nurAnschreiben) return null; // der Lebenslauf ist dann freiwillig
+        if (!abschnittAusgefuellt(l, "persoenlich")) return tx.fortschritt.fehlt.name;
+        if (!abschnittAusgefuellt(l, "erfahrung") && !abschnittAusgefuellt(l, "ausbildung")) return tx.fortschritt.fehlt.station;
+        return null;
+      case "pruefen":
+        return ansicht.pruefenBesucht || nurAnschreiben ? null : t(tx.fortschritt.gesperrt, { schritt: tx.schritte.pruefen });
+      case "anschreiben":
+        return (projekt.anschreiben?.absaetze.length ?? 0) > 0 || anschreibenNichtNoetig || ansicht.anschreibenUebersprungen ? null : tx.fortschritt.fehlt.anschreiben;
+      case "fertig":
+        return null;
+    }
+  };
+  const erledigt = (s: SchrittId) => s !== "fertig" && fehlt(s) === null && !(s === "pruefen" && !ansicht.pruefenBesucht);
+  /** Zurück geht immer. Vor geht, wenn alle Schritte davor erledigt sind. */
+  const erstesHindernis = (i: number) => (i <= aktivIndex ? null : (SCHRITTE.slice(0, i).map(fehlt).find((f) => f !== null) ?? null));
+
+  function geheZu(s: SchrittId) {
+    setHinweis(null);
+    setFokus(null);
+    setGross(false);
+    if (s === "anschreiben" && projekt?.anschreiben) setVorschauArt("anschreiben");
+    else if (s !== "fertig") setVorschauArt("lebenslauf");
+    merke({ schritt: s, ...(s === "pruefen" ? { pruefenBesucht: true } : {}) });
     window.scrollTo({ top: 0 });
   }
-  const gesperrtText = (i: number) => t(tx.fortschritt.gesperrt, { schritt: tx.schritte[SCHRITTE[i - 1].id] });
 
-  async function speichern() {
-    setSpeichert(true);
-    const ok = await jetztSpeichern();
-    setSpeichert(false);
-    if (ok) melde.erfolg(tx.meldungen.gespeichert);
-    else melde.fehler(tx.meldungen.speichernFehler, tx.speichern.fehler);
+  const nachbar = (richtung: 1 | -1): SchrittId | null => {
+    let i = aktivIndex + richtung;
+    if (SCHRITTE[i] === "anschreiben" && anschreibenNichtNoetig) i += richtung;
+    return SCHRITTE[i] ?? null;
+  };
+  const naechster = nachbar(1);
+  const vorheriger = nachbar(-1);
+
+  function weiter() {
+    if (!naechster) return;
+    // Fehlt in diesem oder einem früheren Schritt noch etwas? Dann freundlich sagen, was.
+    const f = SCHRITTE.slice(0, aktivIndex + 1).map(fehlt).find((x) => x !== null);
+    if (f) {
+      setHinweis(f);
+      return;
+    }
+    geheZu(naechster);
+  }
+
+  function ueberspringen() {
+    merke({ anschreibenUebersprungen: true, schritt: "fertig" });
+    setHinweis(null);
+    setVorschauArt("lebenslauf");
+    window.scrollTo({ top: 0 });
   }
 
   const zeigeAnschreiben = vorschauArt === "anschreiben" && !!projekt.anschreiben;
-  const vorschau = zeigeAnschreiben ? (
-    <AnschreibenVorschau anschreiben={projekt.anschreiben!} lebenslauf={projekt.lebenslauf} wasserzeichen={!hatAbo} wasserzeichenText={tx.vorschau.wasserzeichen} />
-  ) : (
-    <LebenslaufVorschau lebenslauf={projekt.lebenslauf} wasserzeichen={!hatAbo} wasserzeichenText={tx.vorschau.wasserzeichen} />
-  );
+  const vorschau = (mitKlick: boolean) =>
+    zeigeAnschreiben ? (
+      <AnschreibenVorschau anschreiben={projekt.anschreiben!} lebenslauf={l} wasserzeichen={!hatAbo} wasserzeichenText={tx.vorschau.wasserzeichen} />
+    ) : (
+      <LebenslaufVorschau lebenslauf={l} wasserzeichen={!hatAbo} wasserzeichenText={tx.vorschau.wasserzeichen} klick={mitKlick ? klick : undefined} />
+    );
 
-  const standText = stand === "laeuft" ? tx.speichern.laeuft : stand === "konto" ? tx.speichern.konto : stand === "fehler" ? tx.speichern.fehler : tx.speichern.lokal;
-
-  // Nächster Bereich in der Reihenfolge: erst der zweite Bereich im Schritt, dann der nächste Schritt
-  const bereichIndex = schritt.bereiche.indexOf(aktiv);
-  const naechsterImSchritt = schritt.bereiche[bereichIndex + 1];
-  const naechsterSchritt = !naechsterImSchritt && aktivIndex < SCHRITTE.length - 1 ? aktivIndex + 1 : null;
-
-  const reiterKlassen = (an: boolean) =>
-    cn("min-h-11 rounded-full px-4 text-[15px] font-semibold transition-colors", an ? "bg-flaeche text-haupt-dunkel shadow-leise" : "text-leise hover:text-text");
+  const artWahl = projekt.anschreiben ? (
+    <div className="inline-flex rounded-full border border-linie bg-grund p-1" role="group" aria-label={tx.vorschau.artLabel}>
+      {(["lebenslauf", "anschreiben"] as const).map((a) => (
+        <button
+          key={a}
+          type="button"
+          aria-pressed={vorschauArt === a}
+          onClick={() => setVorschauArt(a)}
+          className={cn("min-h-11 rounded-full px-4 text-[15px] font-semibold transition-colors", vorschauArt === a ? "bg-flaeche text-haupt-dunkel shadow-leise" : "text-leise hover:text-text")}
+        >
+          {tx.vorschau[a]}
+        </button>
+      ))}
+    </div>
+  ) : null;
 
   return (
-    <div className="mx-auto max-w-7xl px-4 pb-28 pt-5 lg:pb-16">
+    <div className="mx-auto max-w-7xl px-4 pb-32 pt-3 lg:pb-16">
+      {/* Schritt (am Handy) und Speicherstand */}
+      <div className="mb-2 flex min-h-7 items-center justify-between gap-3">
+        <p className="text-sm font-semibold text-leise sm:invisible">{t(tx.fortschritt.schritt, { nr: aktivIndex + 1, gesamt: SCHRITTE.length })}</p>
+        <Speicherstand stand={stand} />
+      </div>
+
       {/* Fortschritt */}
       <div className="mb-4 rounded-lg border border-linie bg-flaeche px-2 py-1.5 shadow-leise sm:px-4 sm:py-2.5">
-        <Stepper value={aktivIndex + 1} onValueChange={(n) => geheZuSchritt(n - 1)} aria-label={tx.fortschritt.label}>
+        <Stepper value={aktivIndex + 1} onValueChange={(n) => n - 1 !== aktivIndex && geheZu(SCHRITTE[n - 1])} aria-label={tx.fortschritt.label}>
           <StepperNav>
             {SCHRITTE.map((s, i) => {
-              const frei = erreichbar(i);
+              const hindernis = erstesHindernis(i);
+              const entfaellt = s === "anschreiben" && anschreibenNichtNoetig;
               return (
-                <StepperItem key={s.id} step={i + 1} completed={erledigt[s.id]} locked={!frei}>
-                  <StepperTrigger
-                    lockedHint={frei ? undefined : gesperrtText(i)}
-                    onLockedClick={() => melde.info(tx.fortschritt.gesperrtTitel, gesperrtText(i))}
-                  >
-                    <StepperIndicator>{i + 1}</StepperIndicator>
-                    <StepperTitle>{tx.schritte[s.id]}</StepperTitle>
-                    {erledigt[s.id] && i !== aktivIndex && <span className="sr-only">({tx.fortschritt.erledigt})</span>}
+                // Am Handy bekommt der aktuelle Schritt den Platz für seinen Namen, die anderen teilen sich den Rest
+                <StepperItem key={s} step={i + 1} completed={erledigt(s) && !entfaellt} locked={hindernis !== null} className={i === aktivIndex ? "max-sm:!flex-none" : undefined}>
+                  <StepperTrigger lockedHint={hindernis ?? undefined} onLockedClick={() => melde.info(tx.fortschritt.gesperrtTitel, hindernis ?? undefined)}>
+                    <StepperIndicator>{entfaellt ? "–" : i + 1}</StepperIndicator>
+                    <StepperTitle>
+                      {tx.schritte[s]}
+                      {entfaellt && <span className="ml-1.5 font-normal text-leise">({tx.fortschritt.nichtNoetig})</span>}
+                    </StepperTitle>
+                    {erledigt(s) && !entfaellt && i !== aktivIndex && <span className="sr-only">({tx.fortschritt.erledigt})</span>}
                   </StepperTrigger>
-                  {i < SCHRITTE.length - 1 && <StepperSeparator />}
+                  {i < SCHRITTE.length - 1 && <StepperSeparator className="max-sm:mx-0.5 max-sm:min-w-2" />}
                 </StepperItem>
               );
             })}
@@ -193,106 +273,116 @@ export function Editor({ kontoId, fotoId }: { kontoId?: string | null; fotoId?: 
         </Stepper>
       </div>
 
-      {/* Unter-Reiter des Schritts und Speicherstand */}
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        {schritt.bereiche.length > 1 ? (
-          <nav aria-label={tx.fortschritt.unterbereiche} className="inline-flex rounded-full border border-linie bg-grund p-1">
-            {schritt.bereiche.map((b) => (
-              <button key={b} type="button" onClick={() => geheZu(b)} aria-current={aktiv === b ? "page" : undefined} className={reiterKlassen(aktiv === b)}>
-                {tx.bereiche[b]}
-              </button>
-            ))}
-          </nav>
-        ) : (
-          <p className="text-[15px] font-semibold text-leise sm:hidden">{t(tx.fortschritt.schritt, { nr: aktivIndex + 1, gesamt: SCHRITTE.length })}</p>
-        )}
-        <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-2">
-          <p className="text-sm text-leise" aria-live="polite">
-            {standText}
-          </p>
-          {nutzer ? (
-            <Button variant="ghost" size="sm" onClick={() => void speichern()} disabled={speichert}>
-              {tx.speichern.knopf}
-            </Button>
-          ) : (
-            <Link href="/login?weiter=/editor" className={buttonVariants({ variant: "ghost", size: "sm" })}>
-              {tx.speichern.anmelden}
-            </Link>
-          )}
+      {/* Am Handy: schmale Mini-Vorschau, die live mitläuft. Antippen öffnet die große Vorschau. */}
+      <AufleuchtRahmen signal={signal} className="sticky top-[calc(var(--band)+4rem)] z-20 -mx-4 mb-5 border-b border-linie bg-grund/95 px-4 py-2 backdrop-blur lg:hidden">
+        <div data-feld="alles" className="relative flex items-center gap-3 rounded-lg">
+          <div aria-hidden className="pointer-events-none h-20 w-[57px] shrink-0 select-none overflow-hidden rounded border border-linie bg-white">
+            {vorschau(false)}
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="font-bold leading-tight">{tx.vorschau.mini}</p>
+            <p className="text-sm text-leise">{tx.vorschau.miniHinweis}</p>
+          </div>
+          <Maximize2 aria-hidden className="mr-1 size-5 shrink-0 text-haupt" />
+          <button type="button" onClick={() => setGross(true)} aria-label={tx.vorschau.miniOeffnen} className="absolute inset-0 rounded-lg" />
         </div>
-      </div>
+      </AufleuchtRahmen>
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:gap-12">
-        <section className={handyVorschau ? "hidden lg:block" : ""}>
-          {aktiv === "erzaehlen" && <ErzaehlenBereich ctx={ctx} onBearbeiten={() => setBereich("bearbeiten")} />}
-          {aktiv === "bearbeiten" && <BearbeitenBereich ctx={ctx} />}
-          {aktiv === "design" && <DesignBereich ctx={ctx} />}
+        <section>
+          {aktiv === "erzaehlen" && <ErzaehlenBereich ctx={ctx} modus={ansicht.modus ?? "ki"} onModus={(modus) => merke({ modus })} />}
+          {aktiv === "pruefen" && <PruefenBereich ctx={ctx} fokus={fokus} />}
           {aktiv === "anschreiben" && (
             <AnschreibenBereich
               ctx={ctx}
-              beimAnlegen={() => aendern((p) => ({ ...p, anschreiben: p.anschreiben ?? leeresAnschreiben(p.lebenslauf.id) }))}
+              onUeberspringen={ueberspringen}
+              beimAnlegen={() => {
+                aendern((p) => ({ ...p, anschreiben: p.anschreiben ?? leeresAnschreiben(p.lebenslauf.id) }));
+                setVorschauArt("anschreiben");
+              }}
             />
           )}
-          {aktiv === "check" && <CheckBereich ctx={ctx} zuAbschnitt={() => setBereich("bearbeiten")} />}
-          {aktiv === "download" && <DownloadBereich ctx={ctx} />}
+          {aktiv === "fertig" && <DownloadBereich ctx={ctx} />}
 
-          {/* Weiter in der Reihenfolge */}
-          {(naechsterImSchritt || naechsterSchritt !== null) && (
-            <div className="mt-10 flex flex-wrap items-center justify-end gap-3 border-t border-linie pt-5">
-              {naechsterImSchritt ? (
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    geheZu(naechsterImSchritt);
-                    window.scrollTo({ top: 0 });
-                  }}
-                >
-                  {t(tx.fortschritt.weiter, { schritt: tx.bereiche[naechsterImSchritt] })}
+          {/* Unten immer: groß „Weiter“, klein „Zurück“. Am Handy fest am unteren Rand. */}
+          <div className="fixed inset-x-0 bottom-0 z-20 border-t border-linie bg-grund/95 px-4 py-3 backdrop-blur lg:static lg:mt-10 lg:bg-transparent lg:px-0 lg:pb-0 lg:pt-5 lg:backdrop-blur-none">
+            {hinweis && (
+              <p role="status" className="mb-3 rounded-md border border-haupt/20 bg-haupt-hell px-4 py-2.5 text-[15px] text-haupt-dunkel">
+                {hinweis}
+              </p>
+            )}
+            <div className="flex items-center gap-2">
+              {vorheriger && (
+                <Button variant="ghost" size="sm" onClick={() => geheZu(vorheriger)}>
+                  <ArrowLeft aria-hidden />
+                  {tx.fortschritt.zurueck}
+                </Button>
+              )}
+              {naechster && (
+                <Button size="lg" onClick={weiter} className="ml-auto flex-1 lg:min-w-48 lg:flex-none">
+                  {tx.fortschritt.weiter}
                   <ArrowRight aria-hidden />
                 </Button>
-              ) : naechsterSchritt !== null && erreichbar(naechsterSchritt) ? (
-                <Button variant="outline" onClick={() => geheZuSchritt(naechsterSchritt)}>
-                  {t(tx.fortschritt.weiter, { schritt: tx.schritte[SCHRITTE[naechsterSchritt].id] })}
-                  <ArrowRight aria-hidden />
-                </Button>
-              ) : (
-                naechsterSchritt !== null && <p className="text-sm text-leise">{gesperrtText(naechsterSchritt)}</p>
               )}
             </div>
-          )}
+          </div>
         </section>
 
-        <aside className={cn(handyVorschau ? "" : "hidden", "lg:block")} aria-label={tx.vorschau.zeigen}>
+        {/* Am PC: Vorschau rechts, bleibt beim Scrollen stehen */}
+        <aside className="hidden lg:block" aria-label={tx.vorschau.zeigen}>
           {/* Der schlanke Kopf ist 4rem hoch und klebt unter dem Testmodus-Band */}
           <div className="lg:sticky lg:top-[calc(var(--band)+5rem)]">
-            {projekt.anschreiben && (
-              <div className="mb-3 inline-flex rounded-full border border-linie bg-grund p-1" role="tablist">
-                {(["lebenslauf", "anschreiben"] as const).map((a) => (
-                  <button key={a} type="button" role="tab" aria-selected={vorschauArt === a} onClick={() => setVorschauArt(a)} className={reiterKlassen(vorschauArt === a)}>
-                    {tx.vorschau[a]}
-                  </button>
-                ))}
-              </div>
-            )}
-            <div
+            {artWahl && <div className="mb-3">{artWahl}</div>}
+            <AufleuchtRahmen
+              signal={signal}
+              mitScrollen
               className={cn(
-                "max-h-none overflow-hidden rounded-lg border border-linie bg-flaeche shadow-leise lg:overflow-y-auto",
-                projekt.anschreiben ? "lg:max-h-[calc(100dvh-var(--band)-10.5rem)]" : "lg:max-h-[calc(100dvh-var(--band)-6.5rem)]",
+                "overflow-y-auto rounded-lg border border-linie bg-flaeche shadow-leise",
+                projekt.anschreiben ? "max-h-[calc(100dvh-var(--band)-10.5rem)]" : "max-h-[calc(100dvh-var(--band)-6.5rem)]",
               )}
             >
-              {vorschau}
-            </div>
+              {vorschau(true)}
+            </AufleuchtRahmen>
           </div>
         </aside>
       </div>
 
-      {/* Umschalter am Handy */}
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-linie bg-grund/95 p-3 backdrop-blur lg:hidden">
-        <Button className="w-full" variant={handyVorschau ? "outline" : "default"} onClick={() => setHandyVorschau((v) => !v)}>
-          {handyVorschau ? <PencilLine aria-hidden /> : <Eye aria-hidden />}
-          {handyVorschau ? tx.vorschau.ausblenden : tx.vorschau.zeigen}
-        </Button>
-      </div>
+      {/* Am Handy: große Vorschau als Vollbild mit „Schließen“. Zeigt alle Seiten, ein Tipp auf eine Stelle springt zum Feld. */}
+      <DialogPrimitive.Root open={gross} onOpenChange={setGross}>
+        <DialogPrimitive.Portal>
+          <DialogPrimitive.Content aria-describedby={undefined} className="fixed inset-0 z-[80] flex flex-col bg-grund lg:hidden">
+            <div className="flex items-center justify-between gap-3 border-b border-linie px-4 py-2">
+              <DialogPrimitive.Title className="text-lg font-bold">{tx.vorschau.zeigen}</DialogPrimitive.Title>
+              <DialogPrimitive.Close asChild>
+                <Button variant="outline" size="sm">
+                  {tx.vorschau.schliessen}
+                </Button>
+              </DialogPrimitive.Close>
+            </div>
+            <div className="flex-1 overflow-y-auto p-3">
+              {artWahl && <div className="mb-3">{artWahl}</div>}
+              <AufleuchtRahmen signal={signal} className="overflow-hidden rounded-lg border border-linie bg-flaeche shadow-leise">
+                {vorschau(true)}
+              </AufleuchtRahmen>
+            </div>
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
     </div>
+  );
+}
+
+/** Ruhiger Speicherstand oben rechts: kleines Häkchen und „Gespeichert“. */
+function Speicherstand({ stand }: { stand: SpeicherStand }) {
+  const tx = texte().editor.speichern;
+  const fehler = stand === "fehler";
+  const text = stand === "laeuft" ? tx.laeuft : fehler ? tx.fehler : tx.gespeichert;
+  const lang = fehler ? tx.fehlerLang : stand === "konto" ? tx.konto : tx.lokal;
+  return (
+    <p className={cn("ml-auto flex items-center gap-1.5 text-sm", fehler ? "text-warnung" : "text-leise")} aria-live="polite" title={lang}>
+      {fehler ? <CloudOff aria-hidden className="size-4" /> : stand !== "laeuft" && <Check aria-hidden className="size-4 text-haupt" strokeWidth={3} />}
+      {text}
+      <span className="sr-only">. {lang}</span>
+    </p>
   );
 }

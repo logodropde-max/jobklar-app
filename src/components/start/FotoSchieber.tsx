@@ -88,7 +88,7 @@ function Platz({
 const SCHILD =
   "pointer-events-none absolute top-3 inline-flex h-7 items-center whitespace-nowrap rounded-full bg-black/55 px-3 text-[13px] font-bold text-white backdrop-blur-sm transition-opacity duration-150";
 
-export function FotoSchieber({ bilder }: { bilder: FotoBild[] }) {
+export function FotoSchieber({ bilder, ohneKnopf = false }: { bilder: FotoBild[]; ohneKnopf?: boolean }) {
   const tx = texte().marketing.fotoVergleich;
   const [stilIndex, setStilIndex] = useState(0);
   const [position, setPosition] = useState(50);
@@ -362,12 +362,14 @@ export function FotoSchieber({ bilder }: { bilder: FotoBild[] }) {
             );
           })}
         </ol>
-        <div className="mt-8">
-          <KnopfLink href="/fotos" gross className="max-sm:w-full">
-            {tx.knopf}
-            <ArrowRight aria-hidden />
-          </KnopfLink>
-        </div>
+        {!ohneKnopf && (
+          <div className="mt-8">
+            <KnopfLink href="/fotos" gross className="max-sm:w-full">
+              {tx.knopf}
+              <ArrowRight aria-hidden />
+            </KnopfLink>
+          </div>
+        )}
       </div>
     </div>
   );

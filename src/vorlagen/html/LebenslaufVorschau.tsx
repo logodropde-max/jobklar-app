@@ -1,6 +1,6 @@
 "use client";
 
-import type { CSSProperties, ReactNode } from "react";
+import { createContext, useContext, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import type { Lebenslauf, Station } from "@/lib/types";
 import {
   type Bereich,
@@ -17,21 +17,66 @@ import {
 } from "../vorlagen";
 import { A4Blatt, A4_HOEHE } from "./A4Blatt";
 
+/** Macht die Stellen der Vorschau anklickbar (nur im Editor, nie im PDF). */
+export interface VorschauKlick {
+  /** Feld-Schlüssel: "persoenlich", "profil", "erfahrung", "erfahrung:<id>", "kenntnisse" … */
+  onFeld: (feld: string) => void;
+  /** Beschriftung für Screenreader, z. B. „Berufserfahrung bearbeiten“ */
+  label: (bereich: string) => string;
+  /** Name für Kopf und Kontakt */
+  persoenlich: string;
+}
+
+const KlickKontext = createContext<VorschauKlick | null>(null);
+
 /** HTML-Vorschau des Lebenslaufs. Gleicher Aufbau wie das PDF (src/vorlagen/pdf/LebenslaufPdf.tsx). */
 export function LebenslaufVorschau({
   lebenslauf,
   wasserzeichen,
   wasserzeichenText = "Vorschau",
+  klick,
 }: {
   lebenslauf: Lebenslauf;
   wasserzeichen?: boolean;
   wasserzeichenText?: string;
+  klick?: VorschauKlick;
 }) {
   return (
     <A4Blatt wasserzeichen={wasserzeichen} wasserzeichenText={wasserzeichenText}>
-      <LebenslaufInhalt l={lebenslauf} />
+      <KlickKontext.Provider value={klick ?? null}>
+        <LebenslaufInhalt l={lebenslauf} />
+      </KlickKontext.Provider>
     </A4Blatt>
   );
+}
+
+/**
+ * Eine Stelle der Vorschau. Trägt immer ihren Feld-Schlüssel (`data-feld`, für das grüne Aufleuchten).
+ * Mit Klick-Kontext ist sie zusätzlich ein Knopf: Maus, Enter und Leertaste springen zum Feld.
+ */
+function Stelle({ feld, name, style, children }: { feld: string; name: string; style?: CSSProperties; children: ReactNode }) {
+  const k = useContext(KlickKontext);
+  if (!k) {
+    return (
+      <div data-feld={feld} style={style}>
+        {children}
+      </div>
+    );
+  }
+  const taste = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    e.preventDefault();
+    k.onFeld(feld);
+  };
+  return (
+    <div data-feld={feld} className="vorschau-klick" role="button" tabIndex={0} aria-label={k.label(name)} onClick={() => k.onFeld(feld)} onKeyDown={taste} style={style}>
+      {children}
+    </div>
+  );
+}
+
+function usePersoenlichName() {
+  return useContext(KlickKontext)?.persoenlich ?? "Persönliche Daten";
 }
 
 function LebenslaufInhalt({ l }: { l: Lebenslauf }) {
@@ -48,10 +93,11 @@ function LebenslaufInhalt({ l }: { l: Lebenslauf }) {
   const foto = v.foto && l.persoenlich.fotoUrl ? l.persoenlich.fotoUrl : null;
   const name = vollerName(l) || "Dein Name";
   const kontakt = kontaktZeilen(l);
+  const ich = usePersoenlichName();
 
   const bereich = (b: Bereich, inSeite = false) =>
     hatInhalt(l, b) ? (
-      <Abschnitt key={b} titel={titelFuer(v, b)} farbe={farbe} dicht={dicht} inSeite={inSeite}>
+      <Abschnitt key={b} feld={b} titel={titelFuer(v, b)} farbe={farbe} dicht={dicht} inSeite={inSeite}>
         <BereichInhalt l={l} b={b} farbe={farbe} inSeite={inSeite} />
       </Abschnitt>
     ) : null;
@@ -62,7 +108,7 @@ function LebenslaufInhalt({ l }: { l: Lebenslauf }) {
         <aside style={{ width: "32%", background: aufhellen(farbe, 0.1), padding: "48px 26px", flexShrink: 0 }}>
           {foto && <Foto url={foto} breite={150} rund />}
           <div style={{ marginTop: foto ? 26 : 0 }}>
-            <Abschnitt titel="Kontakt" farbe={farbe} dicht={dicht} inSeite>
+            <Abschnitt feld="persoenlich" titel="Kontakt" farbe={farbe} dicht={dicht} inSeite>
               {kontakt.map((k) => (
                 <div key={k} style={{ fontSize: "0.92em", wordBreak: "break-word" }}>{k}</div>
               ))}
@@ -72,7 +118,9 @@ function LebenslaufInhalt({ l }: { l: Lebenslauf }) {
           </div>
         </aside>
         <div style={{ flex: 1, padding: "48px 40px" }}>
-          <Kopfname name={name} beruf={l.persoenlich.berufsbezeichnung} farbe={farbe} />
+          <Stelle feld="persoenlich" name={ich}>
+            <Kopfname name={name} beruf={l.persoenlich.berufsbezeichnung} farbe={farbe} />
+          </Stelle>
           {v.haupt.map((b) => bereich(b))}
         </div>
       </div>
@@ -84,11 +132,11 @@ function LebenslaufInhalt({ l }: { l: Lebenslauf }) {
       <div style={basis}>
         <header style={{ background: farbe, color: "white", padding: "40px 56px", display: "flex", alignItems: "center", gap: 28 }}>
           {foto && <Foto url={foto} breite={110} rund rahmen="white" />}
-          <div>
+          <Stelle feld="persoenlich" name={ich}>
             <div style={{ fontSize: "2.2em", fontWeight: 700, letterSpacing: "-0.01em", lineHeight: 1.1 }}>{name}</div>
             {l.persoenlich.berufsbezeichnung && <div style={{ fontSize: "1.15em", opacity: 0.9, marginTop: 6 }}>{l.persoenlich.berufsbezeichnung}</div>}
             <div style={{ fontSize: "0.9em", opacity: 0.9, marginTop: 10 }}>{kontakt.join("  ·  ")}</div>
-          </div>
+          </Stelle>
         </header>
         <div style={{ padding: "28px 56px 48px" }}>{v.haupt.map((b) => bereich(b))}</div>
       </div>
@@ -99,11 +147,11 @@ function LebenslaufInhalt({ l }: { l: Lebenslauf }) {
   return (
     <div style={{ ...basis, padding: dicht ? "40px 48px" : "52px 56px" }}>
       <header style={{ display: "flex", justifyContent: "space-between", gap: 24, borderBottom: `2px solid ${farbe}`, paddingBottom: dicht ? 14 : 20, marginBottom: 6 }}>
-        <div>
+        <Stelle feld="persoenlich" name={ich}>
           <Kopfname name={name} beruf={l.persoenlich.berufsbezeichnung} farbe={farbe} />
           <div style={{ fontSize: "0.92em", color: "#444" }}>{kontakt.join("  ·  ")}</div>
           {l.persoenlich.geburtsdatum && <div style={{ fontSize: "0.92em", color: "#444" }}>geb. {l.persoenlich.geburtsdatum}</div>}
-        </div>
+        </Stelle>
         {foto && <Foto url={foto} breite={dicht ? 100 : 120} />}
       </header>
       {v.haupt.map((b) => bereich(b))}
@@ -140,9 +188,24 @@ function Foto({ url, breite, rund, rahmen }: { url: string; breite: number; rund
   );
 }
 
-function Abschnitt({ titel, farbe, dicht, inSeite, children }: { titel: string; farbe: string; dicht: boolean; inSeite?: boolean; children: ReactNode }) {
-  return (
-    <section style={{ marginTop: dicht ? 14 : 22 }}>
+function Abschnitt({
+  feld,
+  titel,
+  farbe,
+  dicht,
+  inSeite,
+  children,
+}: {
+  /** Feld-Schlüssel des Abschnitts. Bei Stationen ist nur die Überschrift anklickbar, jede Station einzeln. */
+  feld: string;
+  titel: string;
+  farbe: string;
+  dicht: boolean;
+  inSeite?: boolean;
+  children: ReactNode;
+}) {
+  const einzeln = feld === "erfahrung" || feld === "ausbildung";
+  const kopf = (
       <h3
         style={{
           fontSize: inSeite ? "0.82em" : "0.9em",
@@ -158,7 +221,22 @@ function Abschnitt({ titel, farbe, dicht, inSeite, children }: { titel: string; 
       >
         {titel}
       </h3>
-      {children}
+  );
+  return (
+    <section style={{ marginTop: dicht ? 14 : 22 }}>
+      {einzeln ? (
+        <>
+          <Stelle feld={feld} name={titel}>
+            {kopf}
+          </Stelle>
+          {children}
+        </>
+      ) : (
+        <Stelle feld={feld} name={titel}>
+          {kopf}
+          {children}
+        </Stelle>
+      )}
     </section>
   );
 }
@@ -168,9 +246,9 @@ function BereichInhalt({ l, b, farbe, inSeite }: { l: Lebenslauf; b: Bereich; fa
     case "profil":
       return <p style={{ margin: 0 }}>{l.persoenlich.kurzprofil}</p>;
     case "erfahrung":
-      return <Stationen liste={l.erfahrung} />;
+      return <Stationen liste={l.erfahrung} feld="erfahrung" />;
     case "ausbildung":
-      return <Stationen liste={l.ausbildung} />;
+      return <Stationen liste={l.ausbildung} feld="ausbildung" />;
     case "kenntnisse":
       return inSeite ? (
         <div>
@@ -216,11 +294,11 @@ function Tabelle({ zeilen }: { zeilen: string[][] }) {
   );
 }
 
-function Stationen({ liste }: { liste: Station[] }) {
+function Stationen({ liste, feld }: { liste: Station[]; feld: "erfahrung" | "ausbildung" }) {
   return (
     <div>
       {sortiereStationen(liste).map((s) => (
-        <div key={s.id} style={{ display: "flex", gap: 16, marginBottom: 12 }}>
+        <Stelle key={s.id} feld={`${feld}:${s.id}`} name={s.titel || s.organisation || feld} style={{ display: "flex", gap: 16, marginBottom: 12 }}>
           <div style={{ width: 118, flexShrink: 0, color: "#555", fontSize: "0.92em", paddingTop: 1 }}>{zeitraum(s)}</div>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontWeight: 700 }}>{s.titel}</div>
@@ -235,7 +313,7 @@ function Stationen({ liste }: { liste: Station[] }) {
               </ul>
             )}
           </div>
-        </div>
+        </Stelle>
       ))}
     </div>
   );

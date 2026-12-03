@@ -20,6 +20,8 @@ export function useProjekt(kontoId?: string | null) {
   const lokalTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const kontoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const geladen = useRef(false);
+  // Immer der neueste Stand, auch bevor React neu gezeichnet hat (für Abläufe mit await).
+  const neuester = useRef<Projekt | null>(null);
 
   // Laden: Konto-Projekt (per ?id=), sonst lokal, sonst neu.
   useEffect(() => {
@@ -34,7 +36,8 @@ export function useProjekt(kontoId?: string | null) {
       if (!p) p = lokal;
       if (!p && n) p = await ausKontoLaden().catch(() => null);
       if (!aktiv) return;
-      setProjekt(p ?? neuesProjekt());
+      neuester.current = p ?? neuesProjekt();
+      setProjekt(neuester.current);
       geladen.current = true;
       if (n) {
         fetch("/api/konto/abo")
@@ -82,10 +85,13 @@ export function useProjekt(kontoId?: string | null) {
   }, [projekt]);
 
   const aendern = useCallback((f: (p: Projekt) => Projekt) => {
-    setProjekt((p) => (p ? { ...f(p), aktualisiert: new Date().toISOString() } : p));
+    if (!neuester.current) return;
+    neuester.current = { ...f(neuester.current), aktualisiert: new Date().toISOString() };
+    setProjekt(neuester.current);
   }, []);
+  const aktuell = useCallback(() => neuester.current!, []);
 
   const hatAbo = !!abo?.zugangBis && new Date(abo.zugangBis) > new Date() && abo.status !== "abgelaufen";
 
-  return { projekt, aendern, setProjekt, nutzer, abo, hatAbo, stand, jetztSpeichern: () => projekt && imKonto(projekt) };
+  return { projekt, aendern, aktuell, nutzer, abo, hatAbo, stand, jetztSpeichern: () => projekt && imKonto(projekt) };
 }
